@@ -67,14 +67,47 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
-    // Profile documents managed by the app. Staff may additionally read (but
-    // never write) a profile — the admin/security dashboards look up a
-    // reporter's phone number from here for the incident detail modal's
-    // "Contact Resident" action, same isStaff() gate already used for
-    // residents/incidents below.
+    // Profile documents managed by the app.
+    //
+    // ── READ NARROWED FROM isStaff() TO isAdminStaff() (audit, 2026-11-24) ──
+    //
+    // This was readable by ANY approved staff account, which in practice
+    // meant every guard console could read every resident's profile — and
+    // did: `useResidentAddresses` streamed the entire collection to build a
+    // name-and-address picker. Firestore client SDKs have no field
+    // projection, so "we only display the address" was never a limit on what
+    // crossed the wire; the phone numbers and email addresses were in the
+    // Network tab and in the offline cache either way.
+    //
+    // The guardhouse now reads `resident_directory/{uid}` (name and address
+    // only, below) and asks the `getResidentContact` callable for the single
+    // resident an officer has selected. Nothing in that console reads this
+    // collection for anyone but the signed-in user any more, so the read
+    // closes to the owner and to administrators, who genuinely do review
+    // whole profiles.
+    //
+    // `staffAvatar.useStaffAvatar` reads `users/{uid}` for a profile photo:
+    // in the Guardhouse that is only ever the signed-in officer's own uid,
+    // which `isOwner` still allows.
     match /users/{userId} {
-      allow read: if isOwner(userId) || isStaff();
+      allow read: if isOwner(userId) || isAdminStaff();
       allow write: if isOwner(userId);
+    }
+
+    // ── THE RESIDENT DIRECTORY PROJECTION ───────────────────────────────────
+    //
+    // Name, Phase/Block/Lot and a verified flag — and deliberately no phone
+    // and no email — maintained by the `onResidentWrite` /
+    // `onResidentProfileWrite` triggers in functions/residentDirectory.js.
+    //
+    // This is what makes the narrowing above possible: the Guardhouse's
+    // report picker needs a list of residents, and this is a list it can
+    // hold without holding anyone's contact details. Staff-readable, and
+    // writable only by the Admin SDK, so a client cannot forge a resident
+    // into the picker or edit the name a report is filed against.
+    match /resident_directory/{userId} {
+      allow read: if isStaff();
+      allow write: if false;
     }
 
     // The resident status as the portal normalises it (lib/residents.js
@@ -102,7 +135,13 @@ service cloud.firestore {
     }
 
     match /residents/{userId} {
-      allow read: if isOwner(userId) || isStaff();
+      // READ NARROWED FROM isStaff() (audit, 2026-11-24) — same reasoning as
+      // `users` above: the verification record carries the resident's contact
+      // details and their government-ID references, the guardhouse only ever
+      // needed a name and an address, and it now gets those from
+      // `resident_directory`. Verification review is an administrator's job,
+      // so administrators keep the read.
+      allow read: if isOwner(userId) || isAdminStaff();
       // ── SELF-VERIFICATION CLOSED (security audit, 2026-10-20) ─────────
       // This was `isOwner(userId) || isAdminStaff()` with no field checks,
       // so a brand-new account could create its own record already reading

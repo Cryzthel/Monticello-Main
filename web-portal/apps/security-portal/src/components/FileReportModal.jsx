@@ -147,7 +147,12 @@ function ModalShell({ open, busy, onClose, children }) {
  */
 function ReportComposer({ onClose, onFiled, onBusyChange }) {
   const { user } = useAuth()
-  const { residents: directory, loading: residentsLoading, error: residentsError } = useResidentAddresses()
+  const {
+    residents: directory,
+    loading: residentsLoading,
+    error: residentsError,
+    loadContact,
+  } = useResidentAddresses()
 
   const verified = useMemo(() => directory.filter((r) => r.verified && r.hasAddress), [directory])
   const verifiedWithoutAddress = useMemo(
@@ -159,6 +164,14 @@ function ReportComposer({ onClose, onFiled, onBusyChange }) {
   // Held whole, so the profile card and the written document read one object:
   // what the guard confirmed is what gets filed.
   const [resident, setResident] = useState(null)
+  // The selected resident's phone and email, and ONLY the selected one's.
+  //
+  // These used to arrive with the directory, which meant every resident's
+  // contact details were in this browser before anyone had been chosen (see
+  // useResidentAddresses). They are now a staff-only server lookup made when
+  // a guard actually picks someone, so the console holds one resident's
+  // details at a time and holds none at all until a report is being written.
+  const [contact, setContact] = useState({ phone: '', email: '' })
   const [attempted, setAttempted] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -172,6 +185,25 @@ function ReportComposer({ onClose, onFiled, onBusyChange }) {
   useEffect(() => {
     if (resident && !residentsLoading && !verified.some((r) => r.uid === resident.uid)) setResident(null)
   }, [resident, verified, residentsLoading])
+
+  // Contact details follow the selection. `cancelled` guards the case where a
+  // guard changes their mind mid-flight: without it a slow lookup for the
+  // previous resident can resolve last and label the card with the wrong
+  // person's phone number.
+  useEffect(() => {
+    if (!resident?.uid) {
+      setContact({ phone: '', email: '' })
+      return undefined
+    }
+    let cancelled = false
+    setContact({ phone: '', email: '' })
+    loadContact(resident.uid).then((next) => {
+      if (!cancelled) setContact(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [resident?.uid, loadContact])
 
   const busy = submitting || uploading
   useEffect(() => {
@@ -353,9 +385,9 @@ function ReportComposer({ onClose, onFiled, onBusyChange }) {
                     {resident.label}
                   </span>
                 </DetailField>
-                {resident.phone || resident.email ? (
+                {contact.phone || contact.email ? (
                   <DetailField label="Contact" className="sm:col-span-2">
-                    {[resident.phone, resident.email].filter(Boolean).join(' · ')}
+                    {[contact.phone, contact.email].filter(Boolean).join(' · ')}
                   </DetailField>
                 ) : null}
               </div>

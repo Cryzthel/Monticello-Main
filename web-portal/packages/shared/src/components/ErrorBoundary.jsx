@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import { safeErrorMessage } from '@shared/lib/safeError'
 
 /**
  * Catches render-time crashes below it.
@@ -41,7 +42,14 @@ export default class ErrorBoundary extends Component {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-2 bg-base-950 px-4 text-center text-text-primary">
         <p className="type-h3">Something went wrong.</p>
-        <p className="max-w-md text-body text-text-secondary">{error.message}</p>
+        {/* NOT `error.message`. An uncaught render error's message is
+            written from our own source and routinely names a component, a
+            property or a document path — read by whoever happens to be at the
+            screen. The code is in the console (componentDidCatch above),
+            which is where it belongs. */}
+        <p className="max-w-md text-body text-text-secondary">
+          {safeErrorMessage(error, 'The console hit an unexpected problem. Reload the page.')}
+        </p>
       </div>
     )
   }

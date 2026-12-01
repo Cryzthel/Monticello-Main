@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import {
   getFirestore,
   initializeFirestore,
@@ -73,6 +74,58 @@ const APP_NAME = PORTAL
 
 const existingApp = getApps().find((candidate) => candidate.name === APP_NAME)
 export const app = existingApp ?? initializeApp(firebaseConfig, APP_NAME)
+
+
+/**
+ * APP CHECK — proof that a request came from THIS web app.
+ *
+ * ── WHAT IT DOES, AND WHAT IT DOES NOT ──────────────────────────────────────
+ *
+ * Firestore rules and the callables' own `requireStaff` already decide WHO may
+ * do what, and nothing here replaces that. App Check answers a different
+ * question: whether the caller is this console at all, or a script someone
+ * wrote against the same public project configuration. It is what stops a
+ * stolen set of staff credentials being driven from curl, and what makes
+ * automated scraping of the endpoints expensive rather than free.
+ *
+ * ── WHY IT IS OPTIONAL HERE ─────────────────────────────────────────────────
+ *
+ * The reCAPTCHA Enterprise site key is created in the Firebase console and is
+ * environment-specific, so the code cannot carry one. With
+ * `VITE_APPCHECK_SITE_KEY` unset — a developer's machine, or a deployment
+ * where App Check has not been set up yet — this is a no-op and the app
+ * behaves exactly as before. Set the variable and every Firestore, Storage
+ * and Functions request from that build starts carrying an App Check token.
+ *
+ * The key is PUBLIC, like the Firebase config beside it: it is a site key,
+ * meant to be served to browsers, and it is useless without the domain
+ * allowlist held server-side.
+ *
+ * ── THE ORDER OF OPERATIONS MATTERS ─────────────────────────────────────────
+ *
+ * initializeAppCheck must run BEFORE the first Firestore/Storage/Functions
+ * call or those requests go out untokenised, which is why it sits here, above
+ * every service below, rather than in a component.
+ *
+ * ENFORCEMENT IS A SEPARATE, LATER STEP. Turning this on only makes the app
+ * SEND tokens; the backend still accepts requests without them until App Check
+ * is switched to "enforced" per service in the console. Do it in that order —
+ * enforce first and every console in the estate stops working at once.
+ */
+if (import.meta.env.VITE_APPCHECK_SITE_KEY) {
+  // A debug token for localhost, where reCAPTCHA cannot attest a real domain.
+  // Vite replaces import.meta.env.DEV with a literal, so this whole branch is
+  // removed from a production build rather than shipped behind a runtime test.
+  if (import.meta.env.DEV) {
+    globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = true
+  }
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(import.meta.env.VITE_APPCHECK_SITE_KEY),
+    // Refresh in the background so a long guardhouse shift does not reach the
+    // end of a token's life mid-incident.
+    isTokenAutoRefreshEnabled: true,
+  })
+}
 
 export const auth = getAuth(app)
 /**

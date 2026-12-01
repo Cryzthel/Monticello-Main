@@ -1,4 +1,5 @@
 import { toast } from '@shared/lib/toast'
+import { safeErrorMessage } from '@shared/lib/safeError'
 import { useMemo, useState } from 'react'
 import { UserCheck, UserPlus, Info, UserRoundCheck, X } from '@shared/icons'
 import AppShell from '@/layouts/AppShell'
@@ -241,7 +242,7 @@ export default function ResidentsPage() {
                           permission-denied points at firestore.rules, not at
                           the query — the exact confusion that hid this bug. */}
                       <p className="mt-1 text-small text-text-secondary">
-                        {error.code ? `Firestore error: ${error.code}` : error.message}
+                        {safeErrorMessage(error)}
                       </p>
                     </td>
                   </tr>

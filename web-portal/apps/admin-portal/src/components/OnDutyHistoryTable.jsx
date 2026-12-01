@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { safeErrorMessage } from '@shared/lib/safeError'
 import { collection, query } from 'firebase/firestore'
 import { ClipboardList, ShieldOff } from '@shared/icons'
 import Card from '@shared/components/Card'
@@ -228,7 +229,7 @@ export default function OnDutyHistoryTable() {
                     {/* Surfacing the code matters: a permission-denied points at
                         firestore.rules (guard_shifts), not at the query. */}
                     <p className="mt-1 text-small text-text-secondary">
-                      {error.code ? `Firestore error: ${error.code}` : error.message}
+                      {safeErrorMessage(error)}
                     </p>
                   </td>
                 </tr>

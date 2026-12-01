@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { safeErrorMessage } from '@shared/lib/safeError'
 import { collection, query, where } from 'firebase/firestore'
 import { Download, ShieldOff } from '@shared/icons'
 import Card from '@shared/components/Card'
@@ -230,7 +231,7 @@ export default function DutyLogTable() {
                     {/* The code matters: a permission-denied points at
                         firestore.rules (guard_shifts), not at the query. */}
                     <p className="mt-1 text-small text-text-secondary">
-                      {error.code ? `Firestore error: ${error.code}` : error.message}
+                      {safeErrorMessage(error)}
                     </p>
                   </td>
                 </tr>

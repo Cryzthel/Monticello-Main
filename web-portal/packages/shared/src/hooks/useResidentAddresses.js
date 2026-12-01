@@ -1,78 +1,41 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { collection, query } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
+
 import { useLiveCollection } from '@shared/hooks/useLiveCollection'
-import { db } from '@shared/lib/firebase'
+import { db, functions } from '@shared/lib/firebase'
 
 /**
- * Every resident, with the Phase / Block / Lot the MOBILE APP registered.
+ * The resident picker's directory — names and addresses, and NOT contact
+ * details.
  *
- * This is the join the report composer binds its location fields to, and the
- * source the address cascade is built from. It exists as its own hook rather
- * than reusing `useResidents` for one specific reason, below.
+ * ── WHAT THIS USED TO DO, AND WHY IT CHANGED (audit, 2026-11-24) ────────────
  *
- * ── WHY NOT `useResidents` ────────────────────────────────────────────────
- * That hook also subscribes to `staff_accounts`, to strip staff out of the
- * admin table. firestore.rules gates that collection on
- * `isOwner(userId) || isAdminStaff()` — a `security_officer` may read their
- * OWN row and nothing else, so the list query is denied for exactly the
- * people this hook is for. Reusing it in the guardhouse would have produced a
- * permanently empty picker with a permission error in the console.
+ * This hook used to stream the whole `residents` collection AND the whole
+ * `users` collection and merge them here, then hand the component a list in
+ * which every entry carried a phone number and an email address. The report
+ * modal displays contact details for ONE selected resident, so all but one of
+ * those were pure surplus — but they had already crossed the wire, so they sat
+ * in the Network tab, in memory and in Firestore's offline cache on every
+ * officer's machine. Unverified registrations were in there too.
  *
- * No staff filter is needed here anyway: this joins OUT of `residents`, and
- * staff do not have `residents` documents — they have `staff_accounts`. A
- * `users` profile is only ever read for a uid that already appeared in
- * `residents`, so a staff profile has no route into the result.
+ * There is no way to narrow that from the client: the Firestore client SDKs
+ * have no field projection, so a document you may read is a document you read
+ * entirely. The fix had to put a smaller document on the wire, which is
+ * `resident_directory/{uid}` — maintained server-side by the triggers in
+ * functions/residentDirectory.js, carrying name, Phase/Block/Lot and a
+ * verified flag, and nothing else.
  *
- * ── WHY NOT `properties/{uid}`, WHICH IS THE REAL VERIFIED RECORD ─────────
- * Because no member of staff can read it. Its rule is
- * `allow read, write: if isOwner(userId)` — owner only, with no staff clause —
- * so a collection LIST is denied outright for admins and guards alike.
+ * Contact details now come from `getResidentContact`, one resident per call,
+ * staff-only, checked against `staff_accounts` on the server. `loadContact`
+ * below is that call; the modal fires it when a resident is actually chosen.
  *
- * That is not a gap in the data: `PropertyStorage.saveVerifiedProperty`
- * (lib/features/property/services/property_storage.dart) deliberately mirrors
- * the same three values into two staff-readable places at the moment of
- * verification —
- *
- *     properties/{uid}  phase | block | lot            ← owner only
- *     users/{uid}       phase | block | lot            ← isStaff() may read
- *     residents/{uid}   propertyPhase|Block|Lot        ← isStaff() may read
- *
- * — and its own comment says why: "so staff see the full address regardless of
- * whether this or markPending's write lands first". The mirrors ARE the staff
- * read path. Reading them is not a workaround; it is the design.
- *
- * ── PRECEDENCE, AND WHY IT IS THIS WAY ROUND ──────────────────────────────
- * `users` first, then `residents`. Both are mirrors, but they are written at
- * different moments by different flows:
- *
- *   residents.propertyPhase   written by BOTH signup (markPending, as
- *                             phase/block/lot) and verification
- *   users.phase               written ONLY by saveVerifiedProperty
- *
- * So a value on the `users` doc is evidence the resident completed property
- * verification, while a value on `residents` may be the address typed at
- * signup and never confirmed. When the two disagree the verified one should
- * win, and preferring `users` is what expresses that.
+ * The merge precedence that used to live here now lives in the trigger, which
+ * is the only place it can live if the projection and the Admin console are to
+ * agree. Do not reintroduce a `users` read here to "fill in" a blank — a blank
+ * means the projection is wrong and the trigger is where it gets fixed.
  */
 
-const norm = (value) => String(value ?? '').trim()
-
-/**
- * Whether a `residents` document is VERIFIED — the exact test
- * firestore.rules `isVerifiedResident()` makes: `verificationStatus`, else
- * `status`, lower-cased and trimmed, in the three accepted spellings.
- *
- * Deliberately not `normalizeResidentStatus` from lib/residents. That parser is
- * tolerant on purpose, for sorting the Admin review tabs; this answers "would
- * the server treat this person as verified", and only the rule's own reading
- * can answer that.
- */
-const VERIFIED_VALUES = new Set(['verified', 'approved', 'accepted'])
-export function isVerifiedResidentDoc(d) {
-  return VERIFIED_VALUES.has(norm(d?.verificationStatus ?? d?.status).toLowerCase())
-}
-
-/** `Phase 2 • Block 7 • Lot 14`, skipping whatever is missing. */
 export function addressLabel({ phase, block, lot }) {
   return [phase && `Phase ${phase}`, block && `Block ${block}`, lot && `Lot ${lot}`]
     .filter(Boolean)
@@ -80,62 +43,51 @@ export function addressLabel({ phase, block, lot }) {
 }
 
 export function useResidentAddresses() {
-  const residentsQuery = useMemo(() => query(collection(db, 'residents')), [])
-  const usersQuery = useMemo(() => query(collection(db, 'users')), [])
-
-  const { data: rawResidents, loading: loadingResidents, error: residentsError } =
-    useLiveCollection(residentsQuery)
-  const { data: rawUsers, loading: loadingUsers, error: usersError } = useLiveCollection(usersQuery)
-
-  const usersById = useMemo(() => {
-    const map = new Map()
-    rawUsers.forEach((u) => map.set(u.id, u))
-    return map
-  }, [rawUsers])
+  const directoryQuery = useMemo(() => query(collection(db, 'resident_directory')), [])
+  const { data: rows, loading, error } = useLiveCollection(directoryQuery)
 
   const residents = useMemo(
     () =>
-      rawResidents
+      rows
         .map((d) => {
-          const uid = d.uid ?? d.id
-          const profile = usersById.get(uid)
-
-          // See the precedence note above: the `users` mirror is written only
-          // by verification, so it outranks the `residents` one.
-          const phase = norm(profile?.phase) || norm(d.phase) || norm(d.propertyPhase)
-          const block = norm(profile?.block) || norm(d.block) || norm(d.propertyBlock)
-          const lot = norm(profile?.lot) || norm(d.lot) || norm(d.propertyLot)
-
+          const phase = d.phase ?? ''
+          const block = d.block ?? ''
+          const lot = d.lot ?? ''
           return {
-            uid,
-            name: d.name || d.fullName || profile?.fullName || profile?.name || 'Unnamed resident',
-            email: d.email || profile?.email || '',
-            phone: d.phone || profile?.phone || '',
+            uid: d.id,
+            name: d.name || 'Unnamed resident',
             phase,
             block,
             lot,
             label: addressLabel({ phase, block, lot }),
-            // Whether this resident can actually fill the composer. A profile
-            // with no address is still listed — a guard may need to file
-            // against them — but the picker says so rather than silently
-            // filling nothing.
             hasAddress: Boolean(phase && block && lot),
-            verified: isVerifiedResidentDoc(d),
+            verified: Boolean(d.verified),
           }
         })
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
-    [rawResidents, usersById],
+    [rows],
   )
 
-  return {
-    residents,
-    loading: loadingResidents || loadingUsers,
-    // Surfaced rather than swallowed: a denied listener resolves to an empty
-    // array, which is indistinguishable from "this subdivision has no
-    // residents" — the worst possible reading for a guard who cannot find the
-    // person they are filing about.
-    error: residentsError ?? usersError ?? null,
-  }
+  /**
+   * The selected resident's phone and email, fetched on demand.
+   *
+   * Resolves `{ phone: '', email: '' }` rather than throwing when the lookup
+   * fails: contact details are a convenience on a form whose real job is to
+   * file a report, and a guard who cannot see a phone number should still be
+   * able to finish the report.
+   */
+  const loadContact = useCallback(async (uid) => {
+    if (!uid) return { phone: '', email: '' }
+    try {
+      const call = httpsCallable(functions, 'getResidentContact')
+      const { data } = await call({ uid })
+      return { phone: data?.phone ?? '', email: data?.email ?? '' }
+    } catch {
+      return { phone: '', email: '' }
+    }
+  }, [])
+
+  return { residents, loading, error: error ?? null, loadContact }
 }
 
 export default useResidentAddresses

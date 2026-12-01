@@ -956,3 +956,18 @@ exports.confirmEmailChange = emailChange.confirmEmailChange;
 const operationsSweep = require("./operationsSweep");
 
 exports.operationsSweep = operationsSweep.operationsSweep;
+
+/**
+ * THE RESIDENT DIRECTORY PROJECTION.
+ *
+ * `resident_directory/{uid}` — name and address only, no contact details —
+ * so the Guardhouse's report picker stops streaming every resident's phone
+ * number and email into an officer's browser, and `getResidentContact` for
+ * the one resident actually selected. See ./residentDirectory.js for why a
+ * narrower READ was not enough.
+ */
+const residentDirectory = require("./residentDirectory");
+
+exports.onResidentWrite = residentDirectory.onResidentWrite;
+exports.onResidentProfileWrite = residentDirectory.onResidentProfileWrite;
+exports.getResidentContact = residentDirectory.getResidentContact;

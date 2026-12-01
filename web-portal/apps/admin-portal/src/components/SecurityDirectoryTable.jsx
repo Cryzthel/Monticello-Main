@@ -7,6 +7,7 @@ import {
   SquarePen,
   UserX,
 } from '@shared/icons'
+import { safeErrorMessage } from '@shared/lib/safeError'
 import Card from '@shared/components/Card'
 import StatusBadge from '@shared/components/StatusBadge'
 import OverflowMenu from '@shared/components/OverflowMenu'
@@ -196,7 +197,7 @@ export default function SecurityDirectoryTable({
                       firestore.rules (staff_accounts read requires
                       isAdminStaff), not at the query. */}
                   <p className="mt-1 text-small text-text-secondary">
-                    {error.code ? `Firestore error: ${error.code}` : error.message}
+                    {safeErrorMessage(error)}
                   </p>
                 </td>
               </tr>

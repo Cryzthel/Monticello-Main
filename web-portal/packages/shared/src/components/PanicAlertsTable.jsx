@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { safeErrorMessage } from '@shared/lib/safeError'
 import { Siren, MapPin, Phone, Send, CheckCircle2, Crosshair } from '@shared/icons'
 import OverflowMenu from '@shared/components/OverflowMenu'
 import Card from '@shared/components/Card'
@@ -204,7 +205,7 @@ export default function PanicAlertsTable({
                       reading of an emergency log. */}
                   <p className="text-body font-medium text-danger">Could not load panic alerts.</p>
                   <p className="mt-1 text-small text-text-secondary">
-                    {error.code ? `Firestore error: ${error.code}` : error.message}
+                    {safeErrorMessage(error)}
                   </p>
                 </td>
               </tr>

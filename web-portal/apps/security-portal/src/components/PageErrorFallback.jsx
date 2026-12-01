@@ -1,5 +1,6 @@
 import { RotateCcw, ShieldAlert } from '@shared/icons'
 import Card from '@shared/components/Card'
+import { safeErrorMessage } from '@shared/lib/safeError'
 
 /**
  * What a page renders instead of its content when its ErrorBoundary catches.
@@ -18,9 +19,12 @@ export default function PageErrorFallback({ error, reset, title = 'This page fai
       </span>
       <div>
         <p className="text-body font-semibold text-text-primary">{title}</p>
-        {error?.message ? (
+        {/* A written sentence, never the thrown object: see
+            @shared/lib/safeError. `title` already says what failed, so the
+            unknown case adds nothing and is left out entirely. */}
+        {safeErrorMessage(error, '') ? (
           <p className="mx-auto mt-1 max-w-sm break-words text-small leading-relaxed text-text-secondary">
-            {error.message}
+            {safeErrorMessage(error, '')}
           </p>
         ) : null}
       </div>
