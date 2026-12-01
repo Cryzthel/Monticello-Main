@@ -339,28 +339,15 @@ export function computeBreakdown(records) {
   return rows.map((row, index) => ({ ...row, share: shares[index] }))
 }
 
-/**
- * A period-over-period change, as the KPI chip needs it.
+/*
+ * `formatDelta` stood here and is removed (2026-12-01).
  *
- * `direction` is what the figure DID and `tone` is whether that is good news.
- * They come apart on any lower-is-better figure, and keeping them as separate
- * fields is what lets such a card render a green arrow pointing down. See
- * KpiCard.
- *
- * Null when the previous period had nothing to compare against — a delta
- * against zero is not a percentage, and printing `Infinity%` or `NaN%` is the
- * failure this returns null to avoid.
+ * It turned a figure and its previous-period counterpart into the `+12%` chip
+ * KpiCard used to render. The Overview no longer shows those chips — the
+ * reasoning is at the call site in DashboardPage — and nothing else ever
+ * called it, so the previous-period comparison is gone rather than computed
+ * and dropped on the floor. `previousTotal` / `previousResolved` go with it.
  */
-export function formatDelta(current, previous, { lowerIsBetter = false } = {}) {
-  if (!previous) return null
-  const pct = Math.round(((current - previous) / previous) * 100)
-  const rose = pct >= 0
-  return {
-    text: `${rose ? '+' : ''}${pct}%`,
-    direction: rose ? 'up' : 'down',
-    tone: (lowerIsBetter ? !rose : rose) ? 'positive' : 'negative',
-  }
-}
 
 /**
  * EVERY Overview figure, from one array of report records.
@@ -378,16 +365,17 @@ export function formatDelta(current, previous, { lowerIsBetter = false } = {}) {
  * breakdown and in the resolution rate, or in none of them.
  */
 export function computeOverviewMetrics(records, rangeDays, now = Date.now()) {
+  // ONE WINDOW. The preceding period was selected here too, and counted, to
+  // feed the KPI trend chips; those are gone (see the note where formatDelta
+  // stood), so selecting it would be a full pass over the history for a figure
+  // nothing reads. `selectInRange`'s `offsetDays` parameter is still there and
+  // still documented — it is how a previous period would be taken again.
   const inRange = selectInRange(records, rangeDays, 0, now)
-  const previous = selectInRange(records, rangeDays, rangeDays, now)
 
   const total = inRange.length
-  const previousTotal = previous.length
   const resolved = inRange.filter((record) => record.resolved).length
-  const previousResolved = previous.filter((record) => record.resolved).length
 
   const rate = percentage(resolved, total)
-  const previousRate = percentage(previousResolved, previousTotal)
 
   return {
     // The windowed population itself. Every count below is a filter over this
@@ -400,15 +388,11 @@ export function computeOverviewMetrics(records, rangeDays, now = Date.now()) {
     categoryBreakdown: computeBreakdown(inRange),
 
     totalReports: total,
-    totalDelta: formatDelta(total, previousTotal),
-
     resolvedReports: resolved,
-    resolvedDelta: formatDelta(resolved, previousResolved),
 
     // `rate` is null only when `total` is 0, in which case the two counts above
     // are 0 as well — so the card showing "No data yet" is never beside a card
     // showing a count.
     resolutionRate: rate == null ? 'No data yet' : `${rate}%`,
-    resolutionDelta: rate == null || previousRate == null ? null : formatDelta(rate, previousRate),
   }
 }

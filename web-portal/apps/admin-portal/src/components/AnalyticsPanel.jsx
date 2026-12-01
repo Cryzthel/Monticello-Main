@@ -277,13 +277,25 @@ export default function AnalyticsPanel({
                     />
                     {categoryLabel(segment.category)}
                   </span>
-                  {/* Count and share together. The share comes from upstream
-                      (largest remainder, so the column sums to 100) rather than
-                      being divided here against a total this component would
-                      have to be trusted to have got right. */}
-                  <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
-                    <span className="font-medium text-text-primary">{segment.count}</span>
-                    <span className="text-text-muted">{segment.share}%</span>
+                  {/* THE COUNT ALONE. The right-aligned share used to sit
+                      beside it and was removed as clutter: the donut to the
+                      left already shows proportion, which is the one thing a
+                      percentage adds over a count, and it shows it at a glance
+                      rather than as a column of numbers to be read.
+
+                      `segment.share` IS STILL COMPUTED AND STILL USED — the
+                      tooltip prints it on hover, which is where a reader who
+                      wants the exact proportion now looks. It is deliberately
+                      not deleted upstream: it is also what the parity check
+                      sums to 100 to prove no report was dropped from the
+                      breakdown.
+
+                      `justify-between` on the row still puts this hard against
+                      the right edge, so removing the second span closed the
+                      gap rather than leaving one. `tabular-nums` stays: the
+                      counts are a column and they should align as one. */}
+                  <span className="shrink-0 font-medium tabular-nums text-text-primary">
+                    {segment.count}
                   </span>
                 </li>
               ))}

@@ -1,5 +1,3 @@
-import { TrendingUp, TrendingDown } from '@shared/icons'
-
 /**
  * One headline figure, as a layered card (2026-09-22 redesign):
  *
@@ -8,34 +6,38 @@ import { TrendingUp, TrendingDown } from '@shared/icons'
  *   │ │ Total incidents            │ │   white, hairline, soft shadow
  *   │ │ 12,847                     │ │
  *   │ └────────────────────────────┘ │
- *   │  (+12%)  Reports filed in …    │   the shell's own strip
+ *   │  Reports filed in this period  │   the shell's own strip
  *   └────────────────────────────────┘
  *
  * The face carries the two things a strip of four exists to show, the label
- * and the number; the strip under it carries the trend and what the number
- * means. Reading down the row, every figure sits at the same height whatever
- * its footnote says.
+ * and the number; the strip under it says what the number means. Reading down
+ * the row, every figure sits at the same height whatever its footnote says.
+ *
+ * ── THE TREND CHIP IS GONE (2026-12-01) ─────────────────────────────────────
+ *
+ * There was a `delta` prop here that rendered a coloured `+12%` / `-100%` pill
+ * with an arrow, in the strip and — under `compact` — beside the number. The
+ * Admin Overview was its only caller and no longer asks for it, so the prop,
+ * its `deltaDirection` / `deltaTone` companions and the arrow icons are
+ * removed rather than left as an unused branch. `formatDelta`, which was the
+ * only thing that produced the shape it took, is gone from overviewMetrics
+ * with it; the reasoning is recorded at the call site in DashboardPage.
  *
  * The value is Inter with tabular figures, not mono: equal-width digits are
  * what keep "12,847" and "11,846" aligned, and the UI face does that without
  * reading as code.
  *
- * `compact` drops the strip and sets the trend beside the number, for places
- * where the row sits directly above a map and every pixel is taken from it.
+ * `compact` drops the strip entirely, for places where the row sits directly
+ * above a map and every pixel is taken from it.
  */
 export default function KpiCard({
   label,
   value,
-  delta,
-  deltaDirection = 'up',
-  deltaTone,
   helpText,
   density = 'default',
   tone = 'neutral',
   className = '',
 }) {
-  const isUp = deltaDirection === 'up'
-  const good = (deltaTone ?? (isUp ? 'positive' : 'negative')) === 'positive'
   const compact = density === 'compact'
   // `Number(value) > 0`, not `value`. Both danger callers pass a count, and one
   // of them passes the string '—' while it is still loading — which is truthy,
@@ -50,38 +52,26 @@ export default function KpiCard({
         ? 'text-success'
         : 'text-text-primary'
 
-  const trend = delta ? (
-    <span
-      className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-small font-medium tabular-nums ring-1 ring-inset ${
-        good
-          ? 'bg-pill-success text-pill-success-fg ring-pill-success-fg/15'
-          : 'bg-pill-danger text-pill-danger-fg ring-pill-danger-fg/15'
-      }`}
-    >
-      {isUp ? <TrendingUp size="sm" aria-hidden="true" /> : <TrendingDown size="sm" aria-hidden="true" />}
-      {delta}
-    </span>
-  ) : null
-
   return (
     <div className={`kpi-shell ${className}`}>
       <div className={`kpi-face ${compact ? 'px-3 py-2.5' : 'px-4 py-3.5'}`}>
         <p className={`truncate font-medium text-text-secondary ${compact ? 'text-small' : 'text-body'}`}>{label}</p>
-        <div className={`flex items-center justify-between gap-2 ${compact ? 'mt-1' : 'mt-1.5'}`}>
-          <p
-            className={`tabular-nums ${
-              compact ? 'type-h3' : 'type-h2'
-            } ${valueTone}`}
-          >
-            {value}
-          </p>
-          {compact ? trend : null}
-        </div>
+        {/* The value was in a `justify-between` row so the compact
+            trend chip could sit opposite it. With the chip gone the row has
+            one child, and a flex row of one is just the paragraph — but the
+            wrapper keeps its margin, which is what holds the gap under the
+            label. */}
+        <p className={`tabular-nums ${compact ? 'mt-1 type-h3' : 'mt-1.5 type-h2'} ${valueTone}`}>
+          {value}
+        </p>
       </div>
-      {!compact && (trend || helpText) ? (
-        <div className="flex min-h-9 min-w-0 items-center gap-2 px-3 py-2">
-          {trend}
-          {helpText ? <p className="min-w-0 truncate text-small text-text-muted">{helpText}</p> : null}
+      {/* `min-h-9` keeps the strip a fixed height whether or not a card has
+          help text, so a row of cards stays level — that was true when the
+          strip could also hold a chip and is why it is a minimum rather than
+          padding. */}
+      {!compact && helpText ? (
+        <div className="flex min-h-9 min-w-0 items-center px-3 py-2">
+          <p className="min-w-0 truncate text-small text-text-muted">{helpText}</p>
         </div>
       ) : null}
     </div>

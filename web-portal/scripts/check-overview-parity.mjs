@@ -129,7 +129,11 @@ function report(rangeDays, set = records) {
   )
 
   // 5. No NaN anywhere a percentage is printed.
-  const printed = [m.resolutionRate, m.totalDelta?.text, m.resolvedDelta?.text, m.resolutionDelta?.text]
+  // The three `*Delta` strings used to be scanned here too. They are gone
+  // along with the KPI trend chips, so what remains printed as a percentage on
+  // this page is the resolution rate and the breakdown shares — the latter
+  // already checked above by summing to 100.
+  const printed = [m.resolutionRate, ...m.categoryBreakdown.map((b) => `${b.share}%`)]
     .filter((value) => value != null)
     .join(' ')
   check('no NaN/Infinity in any printed figure', !/NaN|Infinity/.test(printed), printed || '(nothing to print)')

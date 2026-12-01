@@ -62,11 +62,8 @@ export default function DashboardPage() {
     // and then jumped.
     loading,
     totalReports,
-    totalDelta,
     resolvedReports,
-    resolvedDelta,
     resolutionRate,
-    resolutionDelta,
     categoryBreakdown,
     dailyCounts,
   } = usePortalMetrics(rangeDays)
@@ -140,28 +137,36 @@ export default function DashboardPage() {
             <SkeletonKpiRow count={3} className={KPI_ROW} />
           ) : (
           <div className={KPI_ROW}>
+            {/* NO TREND BADGES. Each card carried a period-on-period
+                delta pill (`+40%`, `-100%`) above its description. They are
+                gone, and the descriptions are what remain.
+
+                The pills were loudest exactly when they meant least. This
+                estate files single-digit numbers of reports in a period, and
+                a percentage change over a small base is mostly noise: one
+                report against last period's one is `+100%`, and a quiet
+                period following any activity at all reads `-100%` in alarm
+                red. A red card is a claim that something is wrong, and it was
+                being made about a week in which nothing happened.
+
+                The underlying comparison is gone too, not merely hidden —
+                `formatDelta` and the three `*Delta` fields are removed from
+                overviewMetrics. If period-on-period comparison is wanted
+                again it belongs where a trend can be read honestly, which is
+                the chart beside these cards, not a single ratio in a pill. */}
             <KpiCard
               label="Total reports"
               value={totalReports}
-              delta={totalDelta?.text}
-              deltaDirection={totalDelta?.direction}
-              deltaTone={totalDelta?.tone}
               helpText="Incidents and SOS alerts, this period"
             />
             <KpiCard
               label="Resolved reports"
               value={resolvedReports}
-              delta={resolvedDelta?.text}
-              deltaDirection={resolvedDelta?.direction}
-              deltaTone={resolvedDelta?.tone}
               helpText="This period's reports now closed"
             />
             <KpiCard
               label="Resolution rate"
               value={resolutionRate}
-              delta={resolutionDelta?.text}
-              deltaDirection={resolutionDelta?.direction}
-              deltaTone={resolutionDelta?.tone}
               helpText="Resolved as a share of total"
             />
           </div>
