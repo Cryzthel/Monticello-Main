@@ -22,6 +22,7 @@ import {
   MediaEvidenceCard,
 } from '@shared/components/detail/IncidentDetailCards'
 import { incidentAddress, ticketCode } from '@shared/lib/incidentDetail'
+import { formatDateTime } from '@shared/lib/dates'
 import { buildMediaItems, mapIncidentDoc } from '@shared/lib/incidents'
 import { db } from '@shared/lib/firebase'
 import { formatCategory } from '@shared/lib/wpda'
@@ -185,17 +186,42 @@ export default function IncidentDetailModal({
         </button>
 
         {/* ═══ HEADER ═══
-            Two rows, by design, for the single-column panel: title and ticket
-            code, then the record line and the category / stage pills. The ✕ is
-            pinned top-right so it never wraps under the pills. */}
+            Three rows, by design, for the single-column panel: what this view
+            IS, then the report's own title and ticket code, then the record
+            line and the category / stage pills. The ✕ is pinned top-right so
+            it never wraps under the pills.
+
+            ── THE EYEBROW ────────────────────────────────────────────────────
+            The panel opened straight onto the report's own title, which names
+            the incident but never says what you are looking at — an officer
+            arriving at it from a map pin, a table row or a deep link had only
+            the shield glyph to go on. "Incident Report Details" anchors it,
+            and the header's existing bottom rule is the divider between it and
+            the fields.
+
+            Space Grotesk (`font-heading`) as the spec asks, but NOT one of the
+            `type-h*` utilities: those are all 18px+ and 700, and a second
+            heading at the title's own size beside it would read as two titles
+            rather than a label over a subject. Uppercase and tracked at
+            `text-small` is the same eyebrow treatment DetailCard gives its own
+            section headings, so the panel and the cards inside it agree.
+            `font-bold` matters — Space Grotesk is requested from Google at
+            700 only (see THE TYPE SCALE), so any lighter weight here would be
+            synthesised by the browser. */}
         <header className="relative shrink-0 border-b border-hairline px-6 py-5 pr-14 sm:px-8 sm:pr-16">
           <div className="flex min-w-0 items-start gap-4">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-danger/20 bg-danger/10 text-danger shadow-inner">
               <ShieldAlert size={22} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h2 id="ticket-sheet-title" className="type-h3 truncate text-text-primary">
+              <p className="font-heading text-small font-bold uppercase tracking-[0.18em] text-text-muted">
+                Incident report details
+              </p>
+              {/* `break-words`, not `truncate`: the title is the one line that
+                  must survive a narrow panel intact, and a report filed from
+                  the app can run well past the width of a tablet modal. */}
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h2 id="ticket-sheet-title" className="type-h3 min-w-0 break-words text-text-primary">
                   {title}
                 </h2>
                 <Pill className="font-mono tracking-wider">{ticketCode(report.id)}</Pill>
@@ -227,59 +253,69 @@ export default function IncidentDetailModal({
             a direct item of the one flex column and the gap is uniform. */}
         <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain bg-base-950/40 p-6 sm:p-8">
           <div className="flex flex-col gap-6">
-            {/* ═══ MEDIA EVIDENCE · NOTES ═══ */}
-            <div className="contents">
-              <MediaEvidenceCard report={report} onLightboxChange={setLightboxOpen} />
+            {/* Every card is a direct child of this one column, so the gap
+                between them is uniform. Two `display:contents` wrappers used
+                to group them for the comments above; they had no layout
+                effect at all, and the comments do the same job on their own. */}
 
-              <DetailCard icon={FileText} title="Incident notes / description">
-                <p className="whitespace-pre-wrap break-words rounded-lg border border-hairline bg-base-950 p-4 text-body font-medium leading-relaxed text-text-secondary shadow-inner">
-                  {report.description || 'No written description.'}
-                </p>
-              </DetailCard>
-            </div>
+            {/* ═══ MEDIA EVIDENCE · NOTES ═══ */}
+            <MediaEvidenceCard report={report} onLightboxChange={setLightboxOpen} />
+
+            <DetailCard icon={FileText} title="Incident notes / description">
+              <p className="whitespace-pre-wrap break-words rounded-lg border border-hairline bg-base-950 p-4 text-body font-medium leading-relaxed text-text-secondary shadow-inner">
+                {report.description || 'No written description.'}
+              </p>
+            </DetailCard>
 
             {/* ═══ REPORTER · TELEMETRY ═══ */}
-            <div className="contents">
-              <DetailCard icon={User} title="Reporter information">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                  <Field label="Full name" empty={!report.reportedByName}>
-                    {report.reportedByName || 'Unknown'}
-                  </Field>
-                  <Field label="Property address">
-                    <span className="mt-0.5 flex items-center gap-1.5">
-                      <Home size={14} className="shrink-0 text-text-muted" aria-hidden="true" />
-                      {address}
-                    </span>
-                  </Field>
-                  {report.location && report.location !== address ? (
-                    <div className="sm:col-span-2">
-                      <Field label="Reported location">{report.location}</Field>
-                    </div>
-                  ) : null}
-                </div>
-              </DetailCard>
+            <DetailCard icon={User} title="Reporter information">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <Field label="Full name" empty={!report.reportedByName}>
+                  {report.reportedByName || 'Unknown'}
+                </Field>
+                <Field label="Property address">
+                  <span className="mt-0.5 flex items-center gap-1.5">
+                    <Home size={14} className="shrink-0 text-text-muted" aria-hidden="true" />
+                    {address}
+                  </span>
+                </Field>
+                {report.location && report.location !== address ? (
+                  <div className="sm:col-span-2">
+                    <Field label="Reported location">{report.location}</Field>
+                  </div>
+                ) : null}
+              </div>
+            </DetailCard>
 
-              <DetailCard icon={Crosshair} title="Incident telemetry" bodyClassName="space-y-6">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                  <Field label="Ticket ID" mono>
-                    {ticketCode(report.id)}
-                  </Field>
-                  <Field label="Category">{category}</Field>
-                  <Field label="Priority level" accent={PRIORITY_RULE[severityTone] ?? 'border-hairline'}>
-                    <Pill tone={severityTone} icon={AlertTriangle} className="mt-0.5">
-                      {urgencyLabel}
-                    </Pill>
-                  </Field>
-                  <Field label="Assigned responder" empty={!report.assignedGuardName}>
-                    {report.assignedGuardName || 'Unassigned'}
-                  </Field>
-                </div>
-                <CoordinatesBlock lat={report.lat} lng={report.lng} />
-              </DetailCard>
-            </div>
+            <DetailCard icon={Crosshair} title="Incident telemetry" bodyClassName="space-y-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <Field label="Ticket ID" mono>
+                  {ticketCode(report.id)}
+                </Field>
+                <Field label="Category">{category}</Field>
+                {/* WHEN IT CAME IN, as a field and not only as the first node
+                    of the timeline below. Reading a timeline to answer "when
+                    was this reported?" is work; it is one of the five things
+                    an officer scans for, so it sits with the rest of them.
+                    Through @shared/lib/dates, so it prints in the time zone
+                    the administrator set rather than the browser's. */}
+                <Field label="Reported" empty={!report.reportedAt}>
+                  {report.reportedAt ? formatDateTime(report.reportedAt) : 'Not recorded'}
+                </Field>
+                <Field label="Priority level" accent={PRIORITY_RULE[severityTone] ?? 'border-hairline'}>
+                  <Pill tone={severityTone} icon={AlertTriangle} className="mt-0.5">
+                    {urgencyLabel}
+                  </Pill>
+                </Field>
+                <Field label="Assigned responder" empty={!report.assignedGuardName}>
+                  {report.assignedGuardName || 'Unassigned'}
+                </Field>
+              </div>
+              <CoordinatesBlock lat={report.lat} lng={report.lng} />
+            </DetailCard>
 
             {/* ═══ STATUS HISTORY ═══ */}
-            <DetailCard aria-label="Status history" icon={History} title="Status history" bodyClassName="">
+            <DetailCard icon={History} title="Status history" bodyClassName="">
               <IncidentStatusTimeline report={report} />
               <div className="mt-6 space-y-4 border-t border-hairline pt-6">
                 <p className="flex items-start gap-2 text-small leading-relaxed text-text-muted">

@@ -244,8 +244,16 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
               <div className="border-t border-zinc-800/80" />
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
+                  {/* "Notes", matching the incident resolve modal. This read
+                      "What happened?", which named the same field differently
+                      on the two surfaces an officer closes a call from.
+                      OPTIONAL HERE, AND DELIBERATELY SO: an incident resolve
+                      demands notes and a photo, but an SOS is a person in
+                      trouble, and a console that refuses to close one until
+                      the officer has written a paragraph is choosing a tidy
+                      record over an answered emergency. */}
                   <label htmlFor="sos-resolution-notes" className="text-small font-semibold uppercase tracking-[0.2em] text-zinc-400">
-                    What happened?
+                    Notes
                   </label>
                   <span className="text-small text-zinc-500">Optional</span>
                 </div>
@@ -255,7 +263,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
                   value={notes}
                   disabled={submitting}
                   onChange={(event) => setNotes(event.target.value.slice(0, RESOLUTION_NOTES_MAX))}
-                  placeholder="What you found, and what you did about it…"
+                  placeholder="What was found, what was done, and the state it was left in."
                   className="w-full resize-none rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 text-body text-zinc-200 placeholder-zinc-500 transition-colors duration-150 focus:border-zinc-600 focus:outline-none disabled:opacity-60"
                 />
               </div>
