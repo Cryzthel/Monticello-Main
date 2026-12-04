@@ -5,6 +5,7 @@ import { Skeleton, SkeletonChart, SkeletonDonut } from '@shared/components/Skele
 import { categoryColor, categoryLabel } from '@shared/lib/incidentCategories'
 import { CHART_MARGIN, yAxisWidth } from '@shared/theme/chartAxis'
 import { formatChartTick } from '@shared/lib/dates'
+import EdgeAwareTick from '@shared/components/ChartAxisTick'
 
 /*
   ── THREE DATE FORMATS, ONE PER JOB ─────────────────────────────────────────
@@ -209,10 +210,15 @@ export default function AnalyticsPanel({
             <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
             <XAxis
               dataKey="day"
-              tickFormatter={(ms) => formatChartTick(ms)}
               interval={tickEvery - 1}
               minTickGap={12}
-              tick={{ fill: 'var(--color-chart-axis)', fontSize: 12 }}
+              /* A numeric axis puts its first tick ON the left edge of the
+                 plot, so a centred label hangs half its width outside the
+                 surface and the <svg> clips it — "ri, Oct 16". EdgeAwareTick
+                 anchors the first and last labels inward instead of widening
+                 the margin for every chart. The formatter moves onto the tick
+                 because `tickFormatter` is ignored for a custom tick. */
+              tick={<EdgeAwareTick format={formatChartTick} />}
               axisLine={{ stroke: 'var(--color-chart-grid)' }}
               tickLine={false}
             />

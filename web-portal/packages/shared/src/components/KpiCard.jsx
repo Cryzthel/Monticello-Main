@@ -68,10 +68,24 @@ export default function KpiCard({
       {/* `min-h-9` keeps the strip a fixed height whether or not a card has
           help text, so a row of cards stays level — that was true when the
           strip could also hold a chip and is why it is a minimum rather than
-          padding. */}
+          padding.
+
+          ── THE STRIP WRAPS; IT DOES NOT TRUNCATE (2026-12-04) ──────────────
+          This line was `truncate`, which on a four-up row meant the sentence
+          explaining the number was the first thing to go: "Residents with
+          documents pending review" measured 18px over its cell at 1440px and
+          58px over at 1280px, so the card said "Residents with documents
+          pending r…" — a caption that stops mid-word tells the reader less
+          than no caption at all, and there is no tooltip to recover it from.
+
+          Wrapping is free here because `min-h-9` is a MINIMUM: a strip that
+          takes two lines grows its own shell, and `.kpi-grid` stretches every
+          card in the row to match, so the faces — and therefore the numbers —
+          stay on one line. That is the alignment the fixed height was
+          protecting, and it still holds. */}
       {!compact && helpText ? (
         <div className="flex min-h-9 min-w-0 items-center px-3 py-2">
-          <p className="min-w-0 truncate text-small text-text-muted">{helpText}</p>
+          <p className="min-w-0 text-pretty text-small text-text-muted">{helpText}</p>
         </div>
       ) : null}
     </div>

@@ -57,9 +57,15 @@ export default function ProfileSettingsCard({ role }) {
         align="start"
       >
         <div className="flex flex-col gap-4">
-          <div className="flex min-w-0 items-center gap-3 rounded-lg border border-hairline bg-base-900/40 p-3">
-            <Mail size="sm" aria-hidden="true" className="shrink-0 text-text-muted" />
-            <span className="min-w-0 truncate text-body font-medium text-text-secondary">{account.email || '—'}</span>
+          {/* The address wraps rather than ellipsing: this row is how an
+              administrator confirms WHICH account they are signed in to, and a
+              sign-in address cut to "adminmonticellov@monticello…" cannot
+              answer that. `break-all` because an email has no spaces to wrap
+              at, and `items-start` so the icon and the Verified pill stay with
+              the first line when it takes two. */}
+          <div className="flex min-w-0 items-start gap-3 rounded-lg border border-hairline bg-base-900/40 p-3">
+            <Mail size="sm" aria-hidden="true" className="mt-1 shrink-0 text-text-muted" />
+            <span className="min-w-0 break-all text-body font-medium text-text-secondary">{account.email || '—'}</span>
             <span className="ml-auto shrink-0">
               {account.verified ? (
                 <Pill tone="success" icon={CheckCircle2}>
@@ -129,9 +135,12 @@ export default function ProfileSettingsCard({ role }) {
           </>
         }
       >
-        <div className="flex items-center gap-2 text-small text-text-muted">
-          <span>Current:</span>
-          <span className="min-w-0 truncate font-medium text-text-secondary">{account.email || '—'}</span>
+        {/* Same rule as the row above — and it matters more here, because the
+            address being replaced is the one the admin is checking the new one
+            against. */}
+        <div className="flex items-baseline gap-2 text-small text-text-muted">
+          <span className="shrink-0">Current:</span>
+          <span className="min-w-0 break-all font-medium text-text-secondary">{account.email || '—'}</span>
         </div>
         <AccountField
           inputRef={firstFieldRef}

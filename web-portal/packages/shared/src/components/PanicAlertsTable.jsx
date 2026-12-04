@@ -264,11 +264,29 @@ export default function PanicAlertsTable({
                         Urgent
                       </StatusBadge>
                     </td>
+                    {/* -- THE RESIDENT CELL WRAPS (2026-12-04) ------------
+                        The name and the address were both `truncate`. On this
+                        table that is the worst possible place for an ellipsis:
+                        the column is a 26% share of a `table-fixed` layout, so
+                        it does not grow on a wide screen, and the address of an
+                        emergency was measured 147px over its cell at 1440px and
+                        198px at 1024px - "Block 27 Lot 14, Camia Street corner
+                        Sampag...". The street an SOS came from is the one thing
+                        this row exists to say, and there was no title, no
+                        tooltip and no hover to recover the rest of it from.
+
+                        Wrapping costs row height and nothing else: the cells
+                        are `align-top`, so a two-line address pushes nothing
+                        sideways and leaves the columns beside it where they
+                        are. `break-words` covers the pathological case - an
+                        unbroken string longer than the column - which is the
+                        only thing `truncate` was genuinely protecting against
+                        and which wrapping alone does not handle. */}
                     <td className="px-4 py-3.5 align-top">
-                      <p className="truncate font-medium text-text-primary">{alert.residentName}</p>
-                      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-small text-text-secondary">
-                        <MapPin size="sm" className="shrink-0" />
-                        <span className="truncate">{alert.address}</span>
+                      <p className="break-words font-medium text-text-primary">{alert.residentName}</p>
+                      <p className="mt-0.5 flex min-w-0 items-start gap-1.5 text-small text-text-secondary">
+                        <MapPin size="sm" className="mt-0.5 shrink-0" />
+                        <span className="min-w-0 break-words">{alert.address}</span>
                       </p>
                       {/* The number, as a real tel: link. "Call resident" was
                           removed from the map popup, and one-tap dialling is not
@@ -316,8 +334,14 @@ export default function PanicAlertsTable({
                           </StatusBadge>
                         </p>
                       ) : null}
+                      {/* Wraps rather than truncates, for the reason the
+                          resident cell does - and with a sharper edge here,
+                          because the clipped tail was the ACKNOWLEDGEMENT
+                          TIME. "by Officer Reynaldo Bartolome Jr. - 8:48 PM"
+                          ran 73px past this cell at 1280px, so the row showed
+                          who answered and silently dropped when. */}
                       {alert.acknowledgedByName ? (
-                        <p className="mt-1 truncate text-small text-text-muted">
+                        <p className="mt-1 break-words text-small text-text-muted">
                           by {acknowledgedByLabel(alert.acknowledgedByName)}
                           {alert.acknowledgedAt ? (
                             <span className="font-mono"> · {formatTime(alert.acknowledgedAt)}</span>

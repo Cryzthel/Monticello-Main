@@ -46,10 +46,23 @@ export function CopyRow({ label, value, mono = true }) {
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-hairline bg-base-900 p-3">
+    <div className="flex items-start gap-3 rounded-xl border border-hairline bg-base-900 p-3">
       <div className="min-w-0 flex-1">
         <p className="text-small font-semibold tracking-normal text-text-muted">{label}</p>
-        <p className={`mt-0.5 truncate text-body text-text-primary ${mono ? 'font-mono' : 'font-medium'}`}>
+        {/* ── A CREDENTIAL IS NEVER ELLIPSED (2026-12-04) ──────────────────
+            This was `truncate`. On a sign-in address of any real length the
+            row printed "maria.cristina.delacruz@monticellovillas-h…" — 92px
+            of it missing at 880px — on the one screen whose entire purpose is
+            to let an administrator READ a credential back to the person it
+            belongs to. The Copy button still held the whole string, so the
+            value was recoverable; what was not recoverable was the admin's
+            ability to check that the address on screen is the right one.
+
+            `break-all`, not `break-words`: an email or a generated password
+            has no spaces to break at, so word-wrapping leaves the line just
+            as long. The row is `items-start` so the Copy button stays level
+            with the label when the value takes two lines. */}
+        <p className={`mt-0.5 break-all text-body text-text-primary ${mono ? 'font-mono' : 'font-medium'}`}>
           {value}
         </p>
       </div>

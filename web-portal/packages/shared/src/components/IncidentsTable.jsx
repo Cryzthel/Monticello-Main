@@ -335,7 +335,21 @@ export default function IncidentsTable({
           { hidden: compact, header: 'Ticket', className: 'w-[7.5rem]' },
           { header: 'Category' },
           { header: 'Location', minWidth: '14rem' },
-          { header: 'Resident' },
+          /* ── RESIDENT NEEDS A FLOOR TOO (2026-12-04) ──────────────────────
+             This column had no width hint, and it was the only one that did
+             not. The table is auto-layout, and the Location cell beside it is
+             `whitespace-nowrap`, so a long address claims every pixel it asks
+             for and the leftovers go to Resident — which then wrapped a name
+             one WORD per line: "Maria / Cristina / Dela / Cruz- / Villanueva"
+             in a 88px column, five rows tall, beside a half-empty Location.
+
+             A minimum, not a fixed width: the column still grows on a wide
+             screen, it simply cannot be starved below a width that fits two
+             words. When the sum of the minimums exceeds the table's own
+             `minWidth`, DataTable's frame scrolls sideways — which is the
+             behaviour every other table here already relies on, and is better
+             than a column compressed past legibility. */
+          { header: 'Resident', minWidth: '10rem' },
           { header: 'Status', className: 'w-[10rem]' },
           // `aria-sort` on the one column the table IS ordered by, and nowhere else.
           { header: 'Reported', className: 'w-[11rem]', ariaSort: sort === 'oldest' ? 'ascending' : 'descending' },
