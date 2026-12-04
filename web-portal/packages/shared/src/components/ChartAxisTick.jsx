@@ -1,5 +1,8 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+
 /**
- * An x-axis tick label that cannot fall off the end of its own chart.
+ * An x-axis tick label that cannot fall off the end of its own chart, and
+ * cannot barge into the label beside it to stay on.
  *
  * ── THE BUG THIS REPLACES ──────────────────────────────────────────────────
  * Recharts centres every tick label on its tick. On a CATEGORY axis that is
@@ -8,57 +11,111 @@
  * bucket's epoch ms) the first tick sits exactly ON the left edge of the plot
  * area and the last exactly on the right, so a centred label hangs half its
  * width past the edge — and an `<svg>` root clips its overflow, so the hanging
- * half is simply cut away.
+ * half is simply cut away. Measured on the Overview at 1440px, the first label
+ * started ~3px outside the surface and lost its leading stroke; a chart whose
+ * counts stay below 10 reserves only a 20px Y gutter and loses ~12px of it.
  *
- * Measured on the Overview at 1440px: "Fri, Oct 16" is ~63px wide and the plot
- * begins 28px in from the surface, so the label started ~3px outside the
- * surface and lost its leading stroke. It gets worse, not better, as the chart
- * narrows or the counts shrink: the gutter [yAxisWidth] reserves is a function
- * of the Y-axis digits, so a chart peaking below 10 reserves only 20px and
- * loses ~12px of the date — "ri, Oct 16".
+ * ── AND THE ONE THE FIRST ATTEMPT INTRODUCED ───────────────────────────────
+ * The first fix anchored the edge labels inward — `textAnchor: start` on the
+ * first, `end` on the last. That does stop the clipping, and it moves each
+ * edge label by a FULL half-width, whether or not that much was needed. The
+ * last label therefore slid ~35px left into its neighbour and the axis read
+ * "Wed, Nov 25Mon, Nov 30": one clipped label traded for two overlapping ones.
+ * Measured gaps at the last pair across all four timeframes: -31, -22, -22,
+ * -28px.
  *
- * ── WHY ANCHORING AND NOT A WIDER MARGIN ───────────────────────────────────
- * A left margin of half a label would also stop the clipping, and would spend
- * that width on every chart forever, on both edges, whatever the labels say —
- * which is the same bargain the negative margin in [chartAxis] was invented to
- * dodge and is the reason the axis clipped its numbers for months. Anchoring
- * costs nothing: the first label starts at its tick and runs inward, the last
- * ends at its tick and runs inward, and the ones between stay centred. Nothing
- * moves except the two labels that were falling off.
+ * So the shift has to be the MINIMUM that clears the edge, not a whole anchor
+ * change — and it has to be measured, because the amount depends on the text,
+ * the font and the Y gutter, none of which this component is told. The label
+ * renders centred, `getBBox()` says where it actually landed, and the only
+ * correction applied is the overhang itself. A label that already fits is not
+ * moved at all.
  *
- * Use it as the `tick` of an `<XAxis>`, in place of a `tickFormatter`:
+ * That still spends a few pixels of a neighbour's gap at the edges, so it is
+ * only half the fix: the caller must also let Recharts DROP labels that do
+ * not fit, with `interval="preserveStartEnd"` and a `minTickGap` wide enough
+ * to absorb the clamp. See the call site in AnalyticsPanel.
  *
- *   <XAxis dataKey="day" tick={<EdgeAwareTick format={formatChartTick} />} />
+ * Use it as the `tick` of an `<XAxis>`, keeping `tickFormatter` as well:
+ *
+ *   <XAxis
+ *     dataKey="day"
+ *     tickFormatter={formatChartTick}
+ *     interval="preserveStartEnd"
+ *     minTickGap={40}
+ *     tick={<EdgeAwareTick format={formatChartTick} />}
+ *   />
+ *
+ * Both the formatter and `format` are needed, and they are not redundant:
+ * Recharts does not apply `tickFormatter` to a custom tick ELEMENT, so
+ * `format` is what puts text on screen — but `tickFormatter` is what Recharts
+ * measures when it decides which ticks survive `minTickGap`, and without it
+ * the axis sizes its gaps against a raw epoch number.
  *
  * Recharts clones the element per tick and supplies `x`, `y`, `payload`,
  * `index` and `visibleTicksCount`; `format`, `fill` and `fontSize` are ours.
- * A `tickFormatter` is NOT applied to a custom tick element, which is why the
- * formatter is passed here instead.
  */
 export default function EdgeAwareTick({
   x,
   y,
   payload,
-  index = 0,
-  visibleTicksCount = 1,
   format,
   fill = 'var(--color-chart-axis)',
   fontSize = 12,
 }) {
+  const ref = useRef(null)
+  const [dx, setDx] = useState(0)
+
   const value = payload?.value
   const label = format ? format(value) : String(value ?? '')
 
-  // `start` runs the text rightward from the tick, `end` leftward — in both
-  // cases into the plot, which is the one direction with room. A single tick
-  // is both the first and the last, so it stays centred rather than being
-  // shoved to one side of a chart that has space on both.
-  const anchor =
-    visibleTicksCount <= 1 ? 'middle' : index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const svg = node.ownerSVGElement
+    if (!svg) return
+
+    // Measured with the correction already applied, so `dx` has to come back
+    // out to find where the label would sit on its own. Comparing against the
+    // uncorrected position is what keeps this from oscillating: the effect
+    // re-runs when `dx` changes, and a label that is already inside resolves
+    // to 0 on the next pass rather than creeping further each time.
+    let box
+    try {
+      box = node.getBBox()
+    } catch {
+      // getBBox throws on a node that is not being rendered (jsdom, a
+      // display:none ancestor). Nothing to correct in that case.
+      return
+    }
+    const left = box.x - dx
+    const right = box.x + box.width - dx
+
+    // `width` on the <svg> is the surface Recharts sized; the plot's own
+    // margins are inside it, so this is the real clipping boundary.
+    const surface = svg.width?.baseVal?.value ?? svg.getBoundingClientRect().width
+    let next = 0
+    if (left < 0) next = -left
+    else if (right > surface) next = surface - right
+
+    // Sub-pixel differences are not worth a re-render, and rounding keeps the
+    // text on whole pixels.
+    const rounded = Math.round(next)
+    if (rounded !== dx) setDx(rounded)
+  }, [dx, label, x, y])
 
   return (
     // `dy` matches the baseline Recharts' own bottom-axis tick uses (0.71em
     // below the y it hands us), so swapping this in moves nothing vertically.
-    <text x={x} y={y} dy="0.71em" textAnchor={anchor} fill={fill} fontSize={fontSize}>
+    <text
+      ref={ref}
+      x={x + dx}
+      y={y}
+      dy="0.71em"
+      textAnchor="middle"
+      fill={fill}
+      fontSize={fontSize}
+    >
       {label}
     </text>
   )

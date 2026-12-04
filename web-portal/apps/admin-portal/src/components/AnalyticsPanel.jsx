@@ -156,7 +156,6 @@ export default function AnalyticsPanel({
   // range total, which is an order of magnitude larger and would reserve a
   // gutter for digits the axis never draws.
   const peakDay = dailyCounts.reduce((max, d) => Math.max(max, d.count), 0)
-  const tickEvery = Math.max(1, Math.floor(trendData.length / 6))
   const rangeLabel = formatRange(dailyCounts[0]?.date, dailyCounts[dailyCounts.length - 1]?.date)
 
   return (
@@ -210,14 +209,40 @@ export default function AnalyticsPanel({
             <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />
             <XAxis
               dataKey="day"
-              interval={tickEvery - 1}
-              minTickGap={12}
-              /* A numeric axis puts its first tick ON the left edge of the
-                 plot, so a centred label hangs half its width outside the
-                 surface and the <svg> clips it — "ri, Oct 16". EdgeAwareTick
-                 anchors the first and last labels inward instead of widening
-                 the margin for every chart. The formatter moves onto the tick
-                 because `tickFormatter` is ignored for a custom tick. */
+              /* ── HOW MANY LABELS, AND WHERE THEY SIT ────────────────────
+                 Two problems, and they have to be solved together.
+
+                 WHERE. A numeric axis puts its first tick ON the left edge of
+                 the plot and its last ON the right, so a centred label hangs
+                 half its width outside the surface and the <svg> clips it —
+                 "ri, Oct 16". EdgeAwareTick measures each label and nudges it
+                 back inside by the overhang and nothing more.
+
+                 HOW MANY. This was `interval={tickEvery - 1}` with
+                 `tickEvery = floor(points / 6)` — six labels, always, however
+                 narrow the card or however long the dates. `minTickGap` was
+                 set beside it and did nothing, because Recharts only applies
+                 it when `interval` is one of the preserve modes; with a number
+                 it takes every nth tick and draws whatever that yields. Six
+                 "Wed, Nov 25"-shaped labels need ~420px of the ~460px this
+                 card gives them, so they arrived touching, and the clamp above
+                 then pushed the edge pair into their neighbours.
+
+                 `preserveStartEnd` + a real gap hands the count back to
+                 Recharts, which drops labels until the survivors fit and keeps
+                 the window's first and last day whatever it drops. 40px is
+                 chosen to absorb the clamp: an edge label can be pulled in by
+                 up to half its width (~35px), so a gap any smaller than that
+                 can still close up at the ends.
+
+                 `tickFormatter` is NOT redundant with the tick's `format`.
+                 Recharts does not apply it to a custom tick element — `format`
+                 is what draws — but it IS what Recharts measures when deciding
+                 which ticks survive, and without it the axis sizes its gaps
+                 against a raw epoch number. */
+              tickFormatter={(ms) => formatChartTick(ms)}
+              interval="preserveStartEnd"
+              minTickGap={40}
               tick={<EdgeAwareTick format={formatChartTick} />}
               axisLine={{ stroke: 'var(--color-chart-grid)' }}
               tickLine={false}
