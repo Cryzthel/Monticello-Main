@@ -383,11 +383,29 @@ service cloud.firestore {
             'police_requested', 'fire_requested', 'warning_issued',
             'suspect_detained', 'property_damage'
           ])
-          && r.outcome in [
+          // ── `outcome` IS OPTIONAL NOW (2026-12-04) ────────────────────
+          // The Resolve Incident form asked an officer three questions —
+          // outcome, what-was-done tags, free notes — before a call could be
+          // closed, and two of them were pick-lists that said in categories
+          // what the notes said in words. The form now asks for the notes
+          // and the photo only, so a new resolution arrives with neither
+          // `outcome` nor `tags`.
+          //
+          // RELAXED, NOT REMOVED. The vocabulary check still applies to any
+          // outcome that IS present, so every resolution already in the
+          // history stays valid and reinstating the field later needs no
+          // rules change. `hasOnly` above already permits the key's absence;
+          // this is the clause that used to demand it, because `r.outcome`
+          // on a map without that key fails the whole rule.
+          //
+          // The notes and the photo are untouched: they are what actually
+          // records how the call ended, and they stay required here and in
+          // the form.
+          && (!r.keys().hasAny(['outcome']) || r.outcome in [
             'resolved_on_site', 'dispute_mediated', 'threat_contained',
             'referred_authorities', 'medical_handover',
             'false_alarm', 'no_issue_found', 'resident_unreachable'
-          ]
+          ])
           && r.notes is string && r.notes.size() >= 10 && r.notes.size() <= 1000
           && r.photoUrls is list && r.photoUrls.size() >= 1 && r.photoUrls.size() <= 6;
       }

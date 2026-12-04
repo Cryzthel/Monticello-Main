@@ -417,14 +417,30 @@ export async function confirmArrival(incident, check, { role, reason = '' }) {
 
 /**
  * Stage 3. Closes the call. Only once arrival is registered (`onSceneAt`) —
- * the drawer hides the action before then and the rules refuse it. The
- * outcome, notes and at least one photo are required here and by the rules. `ratingRequestedAt` is what the resident
- * app watches to ask for a rating. The resolved report leaves the live map
- * (the dashboard only queries open calls) and appears in Incident history.
- * The officer's device drops back to idle telemetry when it sees the stage
- * change.
+ * the drawer hides the action before then and the rules refuse it. The notes
+ * and at least one photo are required here and by the rules.
+ * `ratingRequestedAt` is what the resident app watches to ask for a rating.
+ * The resolved report leaves the live map (the dashboard only queries open
+ * calls) and appears in Incident history. The officer's device drops back to
+ * idle telemetry when it sees the stage change.
+ *
+ * ── `outcome` AND `tags` ARE NO LONGER COLLECTED (2026-12-04) ─────────────
+ * The form asked for an outcome category and a set of what-was-done tags
+ * before it would close a call. Both are gone: they said in pick-lists what
+ * the notes say in words, and they were two more decisions between an
+ * officer standing at a scene and a finished job.
+ *
+ * The keys are OMITTED, not written empty. Firestore refuses `undefined` as
+ * a field value outright — passing one through would fail the write with
+ * "Unsupported field value" before the rules ever saw it — and the rules'
+ * `hasOnly` permits a resolution map without them. An empty string or an
+ * empty array would pass too, but it would put a value in the history that
+ * means "not asked" while looking like a value that was answered.
+ *
+ * Everything already resolved keeps its outcome and tags verbatim; this
+ * changes what new resolutions carry, not what old ones do.
  */
-export async function resolveIncident(incident, { outcome, notes, photoUrls, videoUrls = [], videoMeta = [], tags = [] }, { role }) {
+export async function resolveIncident(incident, { notes, photoUrls, videoUrls = [], videoMeta = [] }, { role }) {
   const forensics = await captureForensics()
   return commitStage({
     incident,
@@ -438,23 +454,17 @@ export async function resolveIncident(incident, { outcome, notes, photoUrls, vid
       resolvedAt: serverTimestamp(),
       resolvedBy: auth.currentUser?.uid ?? '',
       resolvedByName: actorName(),
-      // `tags` rides INSIDE the resolution rather than beside it: one
-      // object, written in one batch, that reads back as the account of how
-      // this call ended. They used to be a separate `investigation` field
-      // toggled live during the response — see ResolveIncidentModal.
-      //
       // Video keys are written only when there are clips, so a photo-only
       // resolve is byte-identical to before and still passes a rules
-      // deployment that predates them.
+      // deployment that predates them. `outcome` and `tags` are absent for
+      // the same reason rather than the same way — see the note above.
       resolution: {
-        outcome,
         notes: notes.trim(),
         photoUrls,
-        tags,
         ...(videoUrls.length ? { videoUrls, videoMeta } : {}),
       },
       ratingRequestedAt: serverTimestamp(),
     },
-    detail: { outcome, photoCount: photoUrls.length, videoCount: videoUrls.length, tagCount: tags.length },
+    detail: { photoCount: photoUrls.length, videoCount: videoUrls.length },
   })
 }

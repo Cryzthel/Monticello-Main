@@ -393,7 +393,7 @@ function ReportDetailsModal({ report, closing, units = [], onClose, navigation =
       </button>
     ) : null
     hint = canAct
-      ? `On scene since ${clock(report.onSceneAt)}. Resolving needs an outcome, notes and at least one photo.`
+      ? `On scene since ${clock(report.onSceneAt)}. Resolving needs notes and at least one photo.`
       : `${guardLabel} arrived at ${clock(report.onSceneAt)}.`
   } else if (stage === 'resolved') {
     footer = (
@@ -543,16 +543,31 @@ function ReportDetailsModal({ report, closing, units = [], onClose, navigation =
               title="Resolution"
               action={report.resolvedAt ? <Pill tone="success">{clock(report.resolvedAt)}</Pill> : null}
             >
-              <div className="grid grid-cols-1 gap-4">
-                <Field label="What happened">{outcomeLabel}</Field>
-                {report.resolution.tags?.length ? (
-                  <Field label="What was done">
-                    {report.resolution.tags
-                      .map((t) => INVESTIGATION_TAGS.find((o) => o.value === t)?.label ?? t)
-                      .join(' · ')}
-                  </Field>
-                ) : null}
-              </div>
+              {/* ── BOTH FIELDS ARE HISTORICAL NOW (2026-12-04) ──────────
+                  The Resolve form no longer asks for an outcome category or
+                  the what-was-done tags, so a call closed from today carries
+                  neither and this block renders nothing at all — which is
+                  the decluttering: the notes below are the account, and a
+                  "What happened" label over an empty line was worse than no
+                  label.
+
+                  They are rendered CONDITIONALLY rather than deleted because
+                  every resolution already in the history has them, and
+                  dropping the markup would hide real data that is still in
+                  those documents. `outcomeLabel` is undefined when the key is
+                  absent, which is the test. */}
+              {outcomeLabel || report.resolution.tags?.length ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {outcomeLabel ? <Field label="What happened">{outcomeLabel}</Field> : null}
+                  {report.resolution.tags?.length ? (
+                    <Field label="What was done">
+                      {report.resolution.tags
+                        .map((t) => INVESTIGATION_TAGS.find((o) => o.value === t)?.label ?? t)
+                        .join(' · ')}
+                    </Field>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="whitespace-pre-wrap rounded-lg border border-hairline bg-base-950 p-3 text-body leading-relaxed text-text-secondary">
                 {report.resolution.notes}
               </p>

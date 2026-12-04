@@ -4,54 +4,57 @@ import { CheckCircle2, Loader2, TriangleAlert, X } from '@shared/icons'
 import {
   RESOLUTION_NOTES_MAX,
   RESOLUTION_NOTES_MIN,
-  INVESTIGATION_TAGS,
-  RESOLUTION_OUTCOMES,
   RESOLUTION_PHOTOS_MAX,
   RESOLUTION_VIDEOS_MAX,
 } from '@shared/lib/dispatchStage'
-import { incidentReference } from '@/lib/dispatch'
+import { GUARD_STAGE_LABELS, incidentReference } from '@/lib/dispatch'
 import { useEvidenceUploads } from '@shared/hooks/useEvidenceUploads'
 import { useDialogFocus } from '@shared/hooks/useDialogFocus'
 import EvidenceUploader from '@shared/components/EvidenceUploader'
-import Select from '@shared/components/Select'
+import { categoryLabel } from '@shared/lib/incidentCategories'
+import { incidentAddress } from '@shared/lib/incidentDetail'
+import { formatDateTime } from '@shared/lib/dates'
+import { displayPersonName } from '@shared/lib/identity'
 
 /**
- * Resolve Incident: the three things the rules will not close a call without.
+ * Resolve Incident: a summary of the call, then the two things the rules will
+ * not close it without.
  *
- *   Outcome category       one of RESOLUTION_OUTCOMES
- *   What was done          none or more of INVESTIGATION_TAGS
- *   Notes                  10–1000 characters
- *   Photos                 1–6 photos of the scene as it was left
+ *   Notes     10–1000 characters
+ *   Photos    1–6 photos of the scene as it was left
  *
- * The submit button stays disabled until all three are present and every
- * photo has finished uploading. The rules check the same three on the server,
- * so a closed call in Firestore always has them.
+ * ── WHAT THIS FORM USED TO ASK (removed 2026-12-04) ───────────────────────
+ * Two pick-lists stood in front of the notes: "What happened?", a required
+ * single choice from eight outcome categories, and "What was done?", an
+ * optional multi-select of eight investigation tags. Both are gone.
  *
- * `onSubmit({ outcome, notes, photoUrls })` must resolve true once the write
- * has landed. The modal closes only then. On false it stays open, with
- * everything the officer entered intact, and the drawer's receipt says why.
+ * They were a second, coarser account of what the notes already say, and
+ * they were asked of a person standing at a scene with a phone in one hand.
+ * The outcome in particular was REQUIRED, so a call could not be closed
+ * until an officer had read eight options and decided which of them this
+ * was — a decision with no operational consequence, since nothing downstream
+ * branches on the value. What the record actually needs is the officer's own
+ * sentence and a photograph of the scene, and those are what it still
+ * demands.
+ *
+ * firestore.rules was relaxed to match (`validResolution`): the vocabulary
+ * check still applies to an outcome that IS present, so the resolutions
+ * already in the history remain valid and reinstating the field would need
+ * no rules change.
+ *
+ * ── AND WHAT IT NOW SHOWS ─────────────────────────────────────────────────
+ * The modal opened with nothing but a reference code, so an officer writing
+ * the closing note had the call's own details behind the scrim. The summary
+ * card states the five things worth re-reading at that moment — category,
+ * resident, address, when it came in, where it stands — so the note can be
+ * written against the facts rather than from memory.
+ *
+ * `onSubmit({ notes, photoUrls, videoUrls, videoMeta })` must resolve true
+ * once the write has landed. The modal closes only then. On false it stays
+ * open, with everything the officer entered intact, and the drawer's receipt
+ * says why.
  */
 export default function ResolveIncidentModal({ open, report, busy, onSubmit, onCancel }) {
-  const [outcome, setOutcome] = useState('')
-  /**
-   * ── THE QUICK TAGS MOVED HERE FROM THE INVESTIGATION PANEL ─────────────
-   * They were toggled live on the open call, each press its own logged
-   * write, while an officer was still at the scene. That made them a
-   * running commentary — and a half-finished one, because the set an
-   * officer happened to have tapped before they got busy was the set that
-   * stayed on the record.
-   *
-   * As part of the resolution they are a statement made once, deliberately,
-   * alongside the outcome and the notes they belong with: what was actually
-   * done about it. They ride in the `resolution` map for the same reason —
-   * one object, written in one batch, that reads back as the account of how
-   * this call ended rather than as scattered fields.
-   *
-   * OPTIONAL, unlike the outcome and the notes. A call can genuinely end
-   * with none of these applying, and a required field that sometimes has no
-   * true answer is how you train people to tick the nearest box.
-   */
-  const [tags, setTags] = useState([])
   const [notes, setNotes] = useState('')
   const [touched, setTouched] = useState(false)
   const photos = useEvidenceUploads({ maxPhotos: RESOLUTION_PHOTOS_MAX, maxVideos: RESOLUTION_VIDEOS_MAX })
@@ -64,8 +67,6 @@ export default function ResolveIncidentModal({ open, report, busy, onSubmit, onC
 
   useEffect(() => {
     if (!open) return undefined
-    setOutcome('')
-    setTags([])
     setNotes('')
     setTouched(false)
     reset()
@@ -87,13 +88,17 @@ export default function ResolveIncidentModal({ open, report, busy, onSubmit, onC
 
   if (!open || !report) return null
 
+  // The stage this call is at as the officer closes it — "Arrived on scene"
+  // in the ordinary case, "En route" when they are resolving from the road.
+  // `onSceneAt` is what distinguishes the two, exactly as StageStepper reads
+  // it, so the summary cannot claim an arrival the console never saw.
+  const stage = report.onSceneAt ? 'on_site' : report.dispatchStage || 'none'
   const trimmed = notes.trim()
   const notesOk = trimmed.length >= RESOLUTION_NOTES_MIN && trimmed.length <= RESOLUTION_NOTES_MAX
   const photosOk = photos.photoUrls.length >= 1 && !photos.busy && !photos.failed
-  const ready = Boolean(outcome) && notesOk && photosOk
+  const ready = notesOk && photosOk
 
   const missing = [
-    !outcome && 'an outcome',
     !notesOk && `notes of at least ${RESOLUTION_NOTES_MIN} characters`,
     photos.photoUrls.length < 1 && 'at least one photo',
     photos.failed && 'the failed upload retried or removed',
@@ -103,7 +108,12 @@ export default function ResolveIncidentModal({ open, report, busy, onSubmit, onC
     event.preventDefault()
     setTouched(true)
     if (!ready || busy) return
-    onSubmit({ outcome, notes: trimmed, photoUrls: photos.photoUrls, videoUrls: photos.videoUrls, videoMeta: photos.videoMeta, tags })
+    onSubmit({
+      notes: trimmed,
+      photoUrls: photos.photoUrls,
+      videoUrls: photos.videoUrls,
+      videoMeta: photos.videoMeta,
+    })
   }
 
   return createPortal(
@@ -164,62 +174,37 @@ export default function ResolveIncidentModal({ open, report, busy, onSubmit, onC
               </span>
             </p>
           ) : null}
-          {/* ── SIX OPTIONS, NOT SIX BUTTONS ──────────────────────────────
-              Both of these were wrapped chip rows. Six chips wrap to three
-              lines in a 480px modal, and two stacked wrapped rows read as a
-              wall of similar pills where the only thing distinguishing the
-              two questions is a small legend above each — so an officer
-              closing a call under pressure picks from the wrong row.
+          {/* ── THE CALL, IN FIVE LINES ───────────────────────────────────
+              What used to sit here was the pair of pick-lists; what sits
+              here now is the information an officer needs in front of them
+              to write the closing note. The modal is a scrim over the
+              drawer, so before this the only thing on screen from the call
+              itself was its reference code in the header.
 
-              A closed dropdown is one line that states the current answer.
-              The options are a list when you want them and absent when you
-              do not, which is the right shape for a question asked once at
-              the end of a call. */}
-          <div>
-            <p className="text-small font-semibold text-text-secondary">What happened?</p>
-            <Select
-              className="mt-2 w-full"
-              size="touch"
-              variant="field"
-              ariaLabel="What happened?"
-              placeholder="Pick what happened"
-              options={RESOLUTION_OUTCOMES}
-              value={outcome}
-              onChange={setOutcome}
-            />
-          </div>
+              FIVE FIELDS, chosen as the ones a closing note is written
+              against: what was reported, who reported it, where, when it
+              came in, and where the call stands. Everything else the drawer
+              shows — the telemetry, the arrival fix, the stage timeline, the
+              resident's own photos — is behind the scrim and stays there.
 
-          {/* ── WHAT WAS DONE ──────────────────────────────────────────────
-              The outcome above says how the call ENDED — resolved on site,
-              referred, false alarm. These say what was done about it, and
-              the two are genuinely different axes: a call can be "resolved
-              on site" with the area secured and police requested, or with
-              neither.
-
-              Multi-select and optional, where the outcome is single and
-              required. A call can end with none of these applying, and a
-              required field that sometimes has no true answer is how you
-              train people to tick the nearest box. */}
-          <div>
-            <p className="text-small font-semibold text-text-secondary">
-              What was done? <span className="font-normal text-text-muted">· optional</span>
-            </p>
-            {/* MULTI-select, where the outcome is single. A call can end with
-                the area secured AND police requested; collapsing that to one
-                choice would have made the field cheaper to render and a worse
-                record. The menu stays open between picks for the same reason. */}
-            <Select
-              className="mt-2 w-full"
-              size="touch"
-              variant="field"
-              multiple
-              ariaLabel="What was done?"
-              placeholder="Nothing recorded"
-              options={INVESTIGATION_TAGS}
-              value={tags}
-              onChange={setTags}
-            />
-          </div>
+              A definition list, not a card of chips: these are label/value
+              pairs being read, and `dl`/`dt`/`dd` is what that is. Two
+              columns from `sm`, one below it, with the address spanning
+              both because it is the longest and the one that must not wrap
+              into a column half its length. */}
+          <section className="rounded-xl border border-hairline bg-base-950/60 p-4">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+              <SummaryField label="Category">{categoryLabel(report.category)}</SummaryField>
+              <SummaryField label="Status">{GUARD_STAGE_LABELS[stage] ?? 'In progress'}</SummaryField>
+              <SummaryField label="Resident">
+                {displayPersonName(report.reportedByName, 'Resident')}
+              </SummaryField>
+              <SummaryField label="Reported">{formatDateTime(report.reportedAt)}</SummaryField>
+              <SummaryField label="Location" className="sm:col-span-2">
+                {incidentAddress(report)}
+              </SummaryField>
+            </dl>
+          </section>
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
@@ -297,5 +282,19 @@ export default function ResolveIncidentModal({ open, report, busy, onSubmit, onC
       </form>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * One label/value pair in the summary. `dt`/`dd` rather than two spans: the
+ * card is a definition list, and a screen reader reading it as one is the
+ * whole reason to use the element.
+ */
+function SummaryField({ label, children, className = '' }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <dt className="text-small text-text-muted">{label}</dt>
+      <dd className="mt-0.5 break-words text-body font-medium text-text-primary">{children}</dd>
+    </div>
   )
 }
