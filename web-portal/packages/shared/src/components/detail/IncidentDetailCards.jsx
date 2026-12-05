@@ -152,11 +152,21 @@ export function MediaEvidenceCard({ report, compact = false, onLightboxChange, t
           <EvidenceVideo item={active} className="absolute inset-0 h-full w-full object-contain" />
         ) : active ? (
           <>
+            {/* The photo renders at FULL strength. This button sat at
+                `opacity-80` and only reached full opacity on hover, so every
+                piece of evidence was dimmed by a fifth on the one screen where
+                an officer is trying to make out what happened. On a night
+                photo over this zinc-900 frame that is the difference between a
+                dark picture and an empty box — which is exactly how it was
+                read. Hover already has its affordance (the expand control
+                fading in at the corner), and focus now draws the same ring the
+                rest of this file uses, rather than a 20% opacity shift no
+                keyboard user could be expected to notice. */}
             <button
               type="button"
               onClick={() => setLightboxIndex(media.indexOf(active))}
               aria-label="Open evidence full screen"
-              className="absolute inset-0 opacity-80 transition-opacity duration-300 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none"
+              className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40"
             >
               <EvidenceImage src={active.url} alt="Incident evidence" eager />
             </button>
