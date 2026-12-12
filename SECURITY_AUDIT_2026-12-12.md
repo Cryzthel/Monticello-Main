@@ -29,6 +29,8 @@ a conclusion that quietly expires.
 | 5 | Low | `otp-service/`: a committed deployable that loads a service-account **private key**, with its request handlers missing | 🔧 remove or finish |
 | 6 | Info | `getResidentContact` lets any approved staff account pull any resident's phone and email, one uid at a time, unthrottled and unlogged | ℹ️ residual risk, documented below |
 | 7 | Info | Sections 1–4 of the brief: swept and verified, no further issue | ℹ️ see "What was verified" |
+| 8 | Medium | The operations sweep deleted `provisioning_logs` on a **default nobody chose** — both sanitizers fell back to a 90-day window when the setting was absent or unreadable | ✅ fixed · deployed |
+| 9 | Medium | `scripts/agreement.mjs`, which exists to prove the two sanitizers in #8 agree, **had not run since an unresolvable import was added** — it failed before comparing anything | ✅ fixed |
 
 Nothing found in this pass is remotely triggerable by an unauthenticated
 attacker, and nothing found is live. #1 is the only defect in deployed code.
@@ -245,6 +247,56 @@ and it is a small change.
 
 ---
 
+## 8. The sweep deleted the security log on a default nobody chose — **Medium** ✅
+
+**Where:** [functions/sweepRules.js](functions/sweepRules.js) and
+[web-portal/packages/shared/src/lib/systemSettingsStore.js](web-portal/packages/shared/src/lib/systemSettingsStore.js)
+
+Found while checking whether `operationsSweep` — live and scheduled, though
+earlier notes recorded it as a deliberate phase-2 hold — was safe to leave
+running. It was not, for a reason unrelated to the hold.
+
+The sweep's retention pass deletes `provisioning_logs` rows past a keep-window
+and is **the only pass it runs that cannot be undone**. Both sanitizers fell
+back to **90 days** whenever the stored value was absent or unrecognised: a
+document written before the setting existed, an estate that never opened
+Settings, a figure mistyped in the Firebase console. So "nobody chose a
+retention policy" and "somebody chose 90 days" were indistinguishable to the
+one operation that destroys evidence — and `provisioning_logs` is the security
+trail: staff email changes, password changes, every guard account created,
+suspended or deleted.
+
+Fixed by making the fallback `0`, which `retentionCutoff` reads as "keep
+indefinitely" and for which it computes no cutoff. An explicit 30/60/90 is
+honoured exactly as before; only the no-choice case changed. The other four
+swept settings still fall back to the behaviour hard-coded before each became
+a setting — retention is the exception precisely because there *was* no
+retention before it was a setting, so deleting nothing is its prior behaviour.
+
+Deployed as `functions:operationsSweep`. **Not establishable from here:**
+whether this estate's stored value is explicit or was riding the default, and
+whether rows have already been deleted — both need admin credentials this
+machine does not have. If the window was never set deliberately, anything
+older than 90 days is already gone.
+
+## 9. The test that proves #8's two files agree had stopped running — **Medium** ✅
+
+`functions/scripts/agreement.mjs` exists because `sweepRules.js` restates
+ranges that really live in the consoles' `systemSettingsStore.js`, and
+something has to prove the two implementations agree. It imports the web
+module — which imports `'@shared/lib/dates'`, a **Vite alias Node cannot
+resolve**. The script therefore died on `ERR_MODULE_NOT_FOUND` before
+comparing anything, and had done since that import was added.
+
+It never reported a disagreement. It never ran. That is the same failure mode
+as the snapshot fake in #1, and the more important of the two findings here:
+the cross-file guarantee that licenses keeping two copies of one contract had
+quietly stopped existing, in the exact pair of files #8 then had to change.
+
+It now resolves the alias in-process the same way the Vite config does, via
+`module.registerHooks`, with no loader flag and no change to the module under
+test. Across #8's change it reports **982 inputs compared, 0 disagreements**.
+
 ## What was verified, with no finding
 
 ### 1. Every API route, middleware and callable ℹ️
@@ -408,11 +460,25 @@ outside what this pass could do:
   it on in the documented order (set the key and deploy, watch the unverified
   count reach ~0, then switch each service to Enforced) or every machine in the
   estate stops at once.
-- **CSP is `Content-Security-Policy-Report-Only`** on both portals. It is
-  correct as written; it is not enforcing anything yet.
+- **CSP is `Content-Security-Policy-Report-Only`** on both portals, and it
+  carries **no `report-uri` and no `report-to`** (checked against the live
+  header). So it reports to nobody: violations reach each user's own console
+  and no one else's. Report-only is a way of gathering evidence before
+  enforcing, and without a collector it is gathering none — it is currently
+  doing nothing at all. Either give it a collector or test the consoles and
+  enforce it. The directives themselves look right, and the two preconditions
+  usually missed are already met: the script hashes match the built HTML, and
+  no `unsafe-eval` is needed (`LottieLight`).
 - **Restrict the public API keys** by HTTP referrer (web) and package +
   SHA-1 (Android).
-- **Backups, PITR and delete protection** on Firestore.
+- **Backups and PITR** on Firestore. PITR is `POINT_IN_TIME_RECOVERY_DISABLED`
+  with a 3600 s version-retention window; it adds storage cost, so it is a
+  spend decision rather than an oversight:
+  `firebase firestore:databases:update "(default)" --point-in-time-recovery ENABLED`.
+- ~~**Delete protection**~~ — **done 2026-12-12.** `(default)` was
+  `DELETE_PROTECTION_DISABLED` and is now `DELETE_PROTECTION_ENABLED`
+  (verified by re-reading the database). Free, reversible, and it removes the
+  one-command-deletes-the-estate risk.
 - Firestore **TTL policy on `purgeAt`** for `password_reset_otps` and
   `password_reset_ip_throttle` (a one-time `gcloud` setting).
 
