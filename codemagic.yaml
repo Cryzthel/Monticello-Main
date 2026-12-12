@@ -81,7 +81,26 @@ workflows:
           case "$TOKEN" in
             sk.*) ;;
             pk.*) echo "This is a PUBLIC token. Downloads need a secret 'sk.' token with DOWNLOADS:READ."; exit 1 ;;
+            MAPBOX_*)
+              echo "The value is the variable's own NAME, not a token."
+              echo "In Codemagic the name goes in 'Variable name' and the sk. token in 'Variable value'."
+              exit 1 ;;
             *)    echo "This does not look like a Mapbox token (expected it to start with 'sk.')."; exit 1 ;;
+          esac
+
+          # Check the public token here too, in the cheap step. It is not used
+          # until the compile 20 minutes from now, and a wrong value there
+          # costs a whole build to discover.
+          PUBLIC=$(printf '%s' "$MAPBOX_ACCESS_TOKEN" | tr -d '[:space:]')
+          echo "Public token: ${#PUBLIC} chars, prefix '$(printf '%s' "$PUBLIC" | cut -c1-3)'"
+          case "$PUBLIC" in
+            pk.*) ;;
+            "")   echo "MAPBOX_ACCESS_TOKEN is empty. The app would install with blank maps."; exit 1 ;;
+            MAPBOX_*)
+              echo "MAPBOX_ACCESS_TOKEN holds the variable's own NAME, not a token."
+              echo "Re-add it with the pk. value from dart_defines.json."
+              exit 1 ;;
+            *)    echo "MAPBOX_ACCESS_TOKEN does not start with 'pk.'. The app would install with blank maps."; exit 1 ;;
           esac
 
           printf 'machine api.mapbox.com\n  login mapbox\n  password %s\n' "$TOKEN" > "$HOME/.netrc"
