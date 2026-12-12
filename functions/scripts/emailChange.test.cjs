@@ -29,12 +29,53 @@ const ts = (ms) => ({ toMillis: () => ms });
 function docRef(col, id) {
   const key = `${col}/${id}`;
   return {
-    get: async () => ({ exists: store.has(key), data: () => store.get(key) }),
+    // A SNAPSHOT, taken when the read happens.
+    //
+    // `data: () => store.get(key)` read the live store every time it was
+    // called, which is not what a DocumentSnapshot is — and it quietly
+    // defeated the parallel-guess test below: twelve bodies that had each
+    // already read the document still saw one another's increments, so an
+    // unserialised transaction behaved like a serialised one and the test
+    // passed against the very defect it exists to catch. Copying here is what
+    // makes "this caller read the budget before the others spent it" possible
+    // to express at all.
+    get: async () => {
+      const snapshot = store.has(key) ? { ...store.get(key) } : undefined;
+      return { exists: snapshot !== undefined, data: () => snapshot };
+    },
     set: async (data, opts) => store.set(key, opts && opts.merge ? { ...(store.get(key) || {}), ...data } : data),
     update: async (patch) => store.set(key, { ...store.get(key), ...patch }),
     delete: async () => store.delete(key),
   };
 }
+/**
+ * Transactions, and the ONE property the parallel-guess test needs from them.
+ *
+ * Real Firestore serialises concurrent transactions on the same document: a
+ * writer that lost the race is retried against the committed state, so each
+ * attempt sees what the others spent. That is the whole reason
+ * `confirmEmailChange` counts a guess inside one, so a fake that ran the
+ * callbacks concurrently would pass a test the production defect also passed.
+ *
+ * Chaining every transaction onto a single promise gives exactly that
+ * guarantee — stricter than Firestore's (which only serialises on contention),
+ * which is fine here: no test depends on two transactions overlapping.
+ */
+let txChain = Promise.resolve();
+function runTransaction(body) {
+  const result = txChain.then(() =>
+    body({
+      get: async (ref) => ref.get(),
+      update: (ref, patch) => ref.update(patch),
+      set: (ref, data, opts) => ref.set(data, opts),
+    }),
+  );
+  // The chain must advance even when the body throws, or one refusal wedges
+  // every later transaction in the process.
+  txChain = result.then(() => {}, () => {});
+  return result;
+}
+
 const fakeAdmin = {
   firestore: Object.assign(
     () => ({
@@ -42,6 +83,7 @@ const fakeAdmin = {
         doc: (id) => docRef(col, id),
         add: async (data) => (col === "provisioning_logs" ? logs.push(data) : null),
       }),
+      runTransaction,
     }),
     { Timestamp: { fromMillis: ts }, FieldValue: { serverTimestamp: () => "SERVER_TS" } },
   ),
@@ -171,6 +213,38 @@ const lastCode = () => mail.filter((m) => m.subject === "code").pop().text.slice
     await rejects(confirmEmailChange({ otp: lastCode() }, ctx("admin1")), "locked");
     // Different address: a fresh send, but the window's attempts carry over.
     await requestEmailChange({ newEmail: "next2@example.com" }, ctx("admin1"));
+    await rejects(confirmEmailChange({ otp: lastCode() }, ctx("admin1")), "locked");
+    assert.strictEqual(users.get("admin1").email, "adminmonticellov@gmail.com");
+  });
+
+  // ── THE PARALLEL GUESS (security audit, 2026-12-12) ───────────────────────
+  //
+  // The budget used to be read, compared and written back in three steps, so
+  // twelve guesses fired at once all read "fewer than five" before any
+  // increment landed: twelve guesses were spent and five were counted. This
+  // asserts the opposite — five counted, seven refused outright, and the
+  // request locked afterwards even though the correct code was never tried.
+  await check("twelve simultaneous guesses still only spend five", async () => {
+    store.delete("email_change_otps/admin1");
+    await requestEmailChange({ newEmail: "parallel@example.com" }, ctx("admin1"));
+    const wrong = lastCode() === "000000" ? "111111" : "000000";
+
+    const settled = await Promise.allSettled(
+      Array.from({ length: 12 }, () => confirmEmailChange({ otp: wrong }, ctx("admin1"))),
+    );
+    assert.ok(
+      settled.every((r) => r.status === "rejected"),
+      "a wrong code must never be accepted, however many arrive at once",
+    );
+
+    const reasons = settled.map((r) => r.reason.details.reason);
+    const counted = reasons.filter((r) => r === "wrong-code" || r === "locked").length;
+    const refused = reasons.filter((r) => r === "locked").length;
+    assert.strictEqual(store.get("email_change_otps/admin1").attempts, 5, "exactly five guesses counted");
+    assert.strictEqual(counted, 12);
+    assert.ok(refused >= 7, `at least seven refused without being counted, got ${refused}`);
+
+    // And the correct code is now locked out, which is what the budget is for.
     await rejects(confirmEmailChange({ otp: lastCode() }, ctx("admin1")), "locked");
     assert.strictEqual(users.get("admin1").email, "adminmonticellov@gmail.com");
   });

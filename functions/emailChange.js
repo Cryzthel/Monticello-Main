@@ -143,19 +143,53 @@ exports.confirmEmailChange = functions
     if (code.length !== CODE_LENGTH) throw fail("invalid-argument", `Enter the ${CODE_LENGTH}-digit code.`, "bad-code");
 
     const ref = db.collection(COLLECTION).doc(uid);
-    const record = (await ref.get()).data();
-    if (!record) throw fail("failed-precondition", "Request a new code to continue.", "no-request");
-    if (record.expiresAt.toMillis() < Date.now()) {
-      throw fail("deadline-exceeded", "That code has expired. Send a new one.", "expired");
+
+    // ── ONE GUESS AT A TIME (security audit, 2026-12-12) ────────────────────
+    //
+    // This read `attempts`, compared, and only then wrote the increment back —
+    // three separate steps against one document. A caller firing guesses IN
+    // PARALLEL had every one of them read "fewer than five" before any
+    // increment landed, so the five-guess budget was not a budget: it bounded
+    // round trips, not guesses, and a few hundred concurrent requests per
+    // window walked far more of the keyspace than five.
+    //
+    // This is the same defect `verifyPasswordOtp` was fixed for on 2026-10-20
+    // (functions/index.js), and it survived here because the two flows were
+    // audited as separate features rather than as one pattern. It matters
+    // slightly less — the code is six digits, not four, and the caller must
+    // already be a signed-in, re-authenticated, approved staff account — and
+    // it matters anyway, because what the code protects is the address that
+    // every password reset for an administrator is then sent to.
+    //
+    // The read, the comparison and the write now happen in one transaction:
+    // concurrent guesses on the same record serialise and each one sees the
+    // attempts the others spent. The outcome is decided inside and thrown
+    // outside, so a refusal still commits the attempt it counted.
+    const outcome = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const record = snap.exists ? snap.data() : null;
+      if (!record) return { verdict: "no-request" };
+      if (record.expiresAt.toMillis() < Date.now()) return { verdict: "expired" };
+      if ((record.attempts || 0) >= MAX_ATTEMPTS) return { verdict: "locked" };
+      if (!sameHash(hashCode(code, record.salt), record.hash)) {
+        const attempts = (record.attempts || 0) + 1;
+        tx.update(ref, { attempts });
+        return { verdict: attempts >= MAX_ATTEMPTS ? "locked" : "wrong-code" };
+      }
+      return { verdict: "ok", record };
+    });
+
+    if (outcome.verdict !== "ok") {
+      const refusals = {
+        "no-request": ["failed-precondition", "Request a new code to continue."],
+        expired: ["deadline-exceeded", "That code has expired. Send a new one."],
+        locked: ["resource-exhausted", "Too many wrong codes. Wait a while and request a new one."],
+        "wrong-code": ["permission-denied", "That code is not right."],
+      };
+      const [httpCode, message] = refusals[outcome.verdict];
+      throw fail(httpCode, message, outcome.verdict);
     }
-    if ((record.attempts || 0) >= MAX_ATTEMPTS) {
-      throw fail("resource-exhausted", "Too many wrong codes. Wait a while and request a new one.", "locked");
-    }
-    if (!sameHash(hashCode(code, record.salt), record.hash)) {
-      const attempts = (record.attempts || 0) + 1;
-      await ref.update({ attempts });
-      throw fail("permission-denied", "That code is not right.", attempts >= MAX_ATTEMPTS ? "locked" : "wrong-code");
-    }
+    const record = outcome.record;
 
     const before = await admin.auth().getUser(uid);
     const from = normalizeEmail(before.email);

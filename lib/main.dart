@@ -38,6 +38,39 @@ Future<void> _bootStep(String label, Future<void> Function() step) async {
 }
 
 Future<void> main() async {
+  // ── NOTHING IS LOGGED FROM A RELEASE BUILD (security audit, 2026-12-12) ───
+  //
+  // `debugPrint` is not stripped from a release build. The name says debug and
+  // the behaviour does not: in profile and release it still reaches the
+  // platform log, which on Android is logcat — readable by `adb logcat` from
+  // any machine the phone is plugged into, and, on a rooted or
+  // developer-enabled device, by other software on the phone.
+  //
+  // The audit read all 34 call sites in `lib/` and none of them prints a
+  // credential, an FCM token or a resident's details — they print failure
+  // causes. But they do print the SHAPE of the system to anyone holding the
+  // phone: which Firestore listener was refused, that an SOS was dropped from
+  // the offline queue, that an ID upload failed for a named uid
+  // (sign_up_screen.dart:480). That is reconnaissance, it is free to remove,
+  // and "today's log lines happen to be harmless" is a property that holds
+  // only until the next one is written.
+  //
+  // `debugPrint` is a reassignable top-level hook precisely so this is
+  // possible, so this is ONE line rather than 34 edits and a lint rule, and a
+  // future call site is covered the moment it is written.
+  //
+  // THE TRADE-OFF, STATED — the same one the portals' `dropConsole` took
+  // (web-portal/apps/*/vite.config.js). This removes the only field
+  // diagnostics a release APK has: when a resident's app misbehaves, there is
+  // now nothing in logcat to read. Debug and profile builds are untouched, so
+  // every message is still there while developing, and a release build can be
+  // made to talk again by deleting these four lines. If diagnosing installed
+  // phones ever matters more than this, the better answer is a crash/log
+  // reporter that redacts, not turning the platform log back on.
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
+
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
