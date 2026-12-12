@@ -79,11 +79,18 @@ export default function PanicAlertBeacon() {
               documented on the shared `.sos-banner` style. */}
           {/* `leading-tight`, not `leading-none` (audit, 2026-12-12).
               `truncate` makes the line box a clip box, and `leading-none` set
-              it to exactly 12px while Inter's glyph box at this size is 14px —
-              so the descender of "open dispatch" and the middle dot were
-              shaved on every guardhouse page that showed this beacon. The line
-              ABOVE is the same 12px at `leading-tight` (14.4px) and has never
-              clipped, which is the value matched here. */}
+              it to exactly 12px while the body face's glyph box at this size
+              is larger — so the descender of "open dispatch" and the middle
+              dot were shaved on every guardhouse page that showed this beacon.
+              The line ABOVE is the same 12px at `leading-tight` (14.4px) and
+              has never clipped, which is the value matched here.
+
+              RE-MEASURED after the body face moved to Geist (2026-12-12).
+              Geist's glyph box at 12px is 16px, one more than Inter's 15 — so
+              this line-height had to be re-checked rather than assumed, and
+              `leading-tight` still holds at 14/14. `leading-none` would clip
+              under Geist too, slightly harder than it did before. Do not
+              shorten it back. */}
           <span className="mt-0.5 block truncate text-small leading-tight opacity-90">
             {unattended ? `${unattended} unattended · open dispatch` : 'Open dispatch'}
           </span>

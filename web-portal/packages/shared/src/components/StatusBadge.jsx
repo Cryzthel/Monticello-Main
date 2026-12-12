@@ -76,7 +76,7 @@ export default function StatusBadge({
   const label = children ?? status ?? severity ?? 'Unknown'
   const capitalize = children == null && !status && severity ? 'capitalize' : ''
 
-  // Every pill sets in Inter, medium weight. Status labels were JetBrains Mono
+  // Every pill sets in the body face, medium weight. Status labels were mono
   // until the 2026-09-22 redesign; the reference's capsules are the UI face,
   // and a mono label read as costume beside the sans figures around it.
 

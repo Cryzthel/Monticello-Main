@@ -183,7 +183,7 @@ export default function AuditHistoryTable({
 
           `tabular-nums`, not `font-mono`, which is what this was. A monospace
           face to line up two figures is the exact thing the stylesheet's own
-          rule refuses; Inter's tabular figures are already fixed-width.
+          rule refuses; the UI face's tabular figures are already fixed-width.
         */}
         <span className="flex h-9 shrink-0 items-center gap-1 text-small text-text-secondary">
           <span className="font-medium tabular-nums text-text-primary">{rows.length}</span>

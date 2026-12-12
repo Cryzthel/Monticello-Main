@@ -23,9 +23,10 @@
  * only thing that produced the shape it took, is gone from overviewMetrics
  * with it; the reasoning is recorded at the call site in DashboardPage.
  *
- * The value is Inter with tabular figures, not mono: equal-width digits are
- * what keep "12,847" and "11,846" aligned, and the UI face does that without
- * reading as code.
+ * The value is the UI face with tabular figures, not mono: equal-width digits
+ * are what keep "12,847" and "11,846" aligned, and the UI face does that
+ * without reading as code. Named by role, not family, so the body-font swap
+ * (Inter to Geist, 2026-12-12) left this comment true.
  *
  * `compact` drops the strip entirely, for places where the row sits directly
  * above a map and every pixel is taken from it.

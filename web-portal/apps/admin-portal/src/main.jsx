@@ -7,7 +7,7 @@ import App from '@/app/App'
 /*
  * Admin Portal entry point.
  *
- * Inter and JetBrains Mono load from Google Fonts via the <link> in
+ * Geist and JetBrains Mono load from Google Fonts via the <link> in
  * index.html — nothing to import here.
  *
  * There is no icon provider here any more, and that is not a regression.

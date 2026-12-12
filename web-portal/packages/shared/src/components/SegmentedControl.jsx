@@ -251,7 +251,7 @@ export default function SegmentedControl({
   const sizeClass = size === 'lg' ? 'segment-lg' : ''
   const widthClass = fullWidth ? 'flex-1 basis-0' : ''
   // Equal-width figures in the UI face; the mono face read as costume beside
-  // the Inter labels around it (2026-09-22).
+  // the sans labels around it (2026-09-22).
   const labelClass = mono ? 'tabular-nums' : ''
   // One step for both sizes now. The old ladder was 16 against 14 — a
   // difference nobody could see, bought at the price of a second number.

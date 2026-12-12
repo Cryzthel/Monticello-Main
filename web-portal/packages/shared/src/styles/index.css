@@ -13,7 +13,7 @@
 
 
 /* ══ TYPEFACE ═════════════════════════════════════════════════════════════════
-   Body text in both consoles is INTER; headings are SPACE GROTESK 700
+   Body text in both consoles is GEIST; headings are SPACE GROTESK 700
    (2026-10-29 type scale — see THE TYPE SCALE in the @theme below), through
    --font-sans / --font-heading. Both are requested once, from Google Fonts,
    by each app's index.html <link> (a <link> starts the download in parallel;
@@ -779,16 +779,19 @@
   /* ── Typography ───────────────────────────────────────────────────────────
      TWO families, split by what the text IS rather than where it sits.
 
-     Inter carries every piece of language in both portals — navigation,
-     headings, form controls, body copy, category tags, empty states. It has a
-     tall x-height and open apertures, which is why the 14px body text below
-     holds up at dashboard density where a smaller-eyed face would not.
+     Geist carries every piece of language in both portals — navigation,
+     form controls, body copy, category tags, empty states. It has a tall
+     x-height and open apertures, which is why the 14px body text below holds
+     up at dashboard density where a smaller-eyed face would not.
 
-     This was Figtree, and the swap was a review decision rather than a
-     correction — both are large-x-height sans faces built for UI. Inter was
-     chosen because it is the one drawn specifically for screen UI at small
-     sizes, and because its metrics are close enough to Figtree's that the
-     per-step tracking scale below did not need retuning.
+     This was Figtree, then Inter, and each swap was a review decision rather
+     than a correction — all three are large-x-height sans faces built for UI.
+     Geist is Vercel's interface face, drawn for screen UI at small sizes on
+     the same brief Inter was, and its metrics are close enough to Inter's
+     that the per-step tracking scale below did not need retuning. That last
+     claim was MEASURED rather than assumed when the face changed, at 14px and
+     12px across both consoles — see the note on the `tnum` rule further down
+     for the one thing that did have to be re-checked.
 
      JetBrains Mono carries every piece of MACHINE DATA: ticket ids, log
      timestamps, WPDA scores, status codes, and the figures in metric tables.
@@ -797,9 +800,10 @@
      monospaced timestamps aligns on its own without help.
 
      Loaded from Google Fonts in index.html (see the <link> there). If you
-     would rather not make a third-party request, `npm i @fontsource-variable/
-     inter @fontsource/jetbrains-mono` and import them in main.jsx instead —
-     the token below does not change. */
+     would rather not make a third-party request, `npm i geist @fontsource/
+     jetbrains-mono` and import them in main.jsx instead — the token below
+     does not change, because it lists BOTH `Geist` (the Google Fonts family
+     name) and `Geist Sans` (what the npm package registers). */
   /* ── THE UI FACE: EFFRA, SUBSTITUTED ──────────────────────────────────────
      The brief asks for Effra "or an Effra-inspired clean geometric sans".
      Effra itself is Dalton Maag's, licensed per-seat with a separate web
@@ -823,14 +827,21 @@
 
      `font-effra` is the utility this token generates. `--font-sans` points
      here, which is what makes it global. The paragraphs above are the history
-     of the Nunito Sans choice; the stack is Inter now. */
-  /* INTER, EVERYWHERE (user's standard, 2026-10-18). This was Nunito Sans for
-     parity with the mobile app; the web consoles now set every word of text in
-     Inter. `--font-effra` keeps its name only because components use the
-     `font-effra` utility. */
+     of the Nunito Sans choice; the stack is Geist now. */
+  /* GEIST, EVERYWHERE (user's standard, 2026-12-12). This was Nunito Sans for
+     parity with the mobile app, then Inter; the web consoles now set every
+     word of BODY text in Geist. `--font-effra` keeps its name only because
+     components use the `font-effra` utility — renaming the token would mean
+     touching every call site to say the same thing.
+
+     BOTH SPELLINGS ARE LISTED. Google Fonts serves the family as `Geist`,
+     which is what index.html requests; the npm package and a local desktop
+     install both call it `Geist Sans`. Listing one and not the other would
+     work in whichever environment was tested and fall silently through to
+     system-ui in the other. */
   --font-effra:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Geist", "Geist Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-sans: var(--font-effra);
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
@@ -840,13 +851,14 @@
      Plus Jakarta Sans, for headings that are the largest thing on their
      screen. Today that is exactly one element: the admin sign-in heading.
 
-     WHY A SECOND FACE AT ALL. Inter is a text face — its proportions are drawn
-     to stay even at 11-16px, which is precisely what makes it unremarkable at
-     28px and up. Plus Jakarta Sans has a taller x-height, rounder bowls and a
-     genuinely different ExtraBold, so it reads as a chosen typeface rather
-     than as the body font enlarged. It is also close enough in width and
-     colour to Inter that the two sit together without looking like a mistake,
-     which Outfit (narrower) and Clash Display (much more mannered) do not.
+     WHY A SECOND FACE AT ALL. Geist, like Inter before it, is a text face —
+     its proportions are drawn to stay even at 11-16px, which is precisely what
+     makes it unremarkable at 28px and up. Plus Jakarta Sans has a taller
+     x-height, rounder bowls and a genuinely different ExtraBold, so it reads
+     as a chosen typeface rather than as the body font enlarged. It is also
+     close enough in width and colour to the body face that the two sit
+     together without looking like a mistake, which Outfit (narrower) and
+     Clash Display (much more mannered) do not.
 
      WHY IT IS A TOKEN AND NOT A CLASS ON ONE COMPONENT. The stack has to be
      written once. A component reaching for `font-['Plus_Jakarta_Sans']`
@@ -857,8 +869,8 @@
      SCOPE: BOTH consoles request it, at only the two weights the sign-in
      heading uses. That changed when the guardhouse adopted the same split
      sign-in shell — it renders the same <h1>, so it needs the same face, and
-     a portal whose heading silently fell back to Inter while the other did not
-     is precisely the drift the font tokens exist to prevent.
+     a portal whose heading silently fell back to the body face while the
+     other did not is precisely the drift the font tokens exist to prevent.
 
      It is still a DISPLAY face, not a second body face. One element uses it.
      Anything that reaches for it on a screen full of 14px text is using the
@@ -869,8 +881,8 @@
        H1  36px  Space Grotesk 700   sign-in heroes                 .type-h1
        H2  24px  Space Grotesk 700   page titles, KPI values        .type-h2
        H3  18px  Space Grotesk 700   card / section / modal titles  .type-h3
-       Body 14px Inter 400/500       body copy, tables, nav, buttons, inputs  text-body
-       Small 12px Inter 400/500      captions, timestamps, badges, helper text text-small
+       Body 14px Geist 400/500       body copy, tables, nav, buttons, inputs  text-body
+       Small 12px Geist 400/500      captions, timestamps, badges, helper text text-small
 
      12px is the FLOOR: nothing renders smaller (charts and map popups too).
      The first pass set these at 64/40/28/18/14; that was too large for the
@@ -879,10 +891,46 @@
 
      Use the `type-h*` utilities (below the @theme blocks), not `text-h*`, for
      headings: they bundle the face, weight and the phone step-down, which
-     the raw size tokens cannot. Space Grotesk is requested at 700 only. */
+     the raw size tokens cannot. Space Grotesk is requested at 700 only.
+
+     ── THE LEADING FLOOR, AND WHY IT IS WRITTEN DOWN (2026-12-12) ──────────
+     Every line-height in the scale above has headroom over the body face's
+     glyph box, which is what keeps `truncate` from cutting ink. Measured in
+     both consoles when the face moved to Geist:
+
+       text-body  14px / 1.5  = 21px line box, 18px glyph box   ✔
+       text-small 12px / 1.45  = 17px line box, 16px glyph box   ✔
+       text-2xs   10px / 1.4   = 14px line box, 14px glyph box   ✔
+
+     Geist's glyph box is ONE PIXEL TALLER than Inter's at both 12px and 14px.
+     The scale absorbed that; two hand-written overrides are where it bites.
+
+       `truncate` + `leading-tight` at text-small  → 14/14, fits. Used 6x.
+       `truncate` + `leading-tight` at text-BODY   → 18 in 17. CLIPS.
+       `truncate` + `leading-none`  at either size → clips. This is the bug
+                                                     the 2026-12-12 audit
+                                                     fixed in two places.
+
+     The text-body + leading-tight combination is currently UNUSED, which is
+     the only reason the face swap did not reintroduce a clipped line. It is
+     recorded here because it is a trap and not a bug: a future card title that
+     reaches for `truncate text-body leading-tight` will shave its own
+     descenders, the build will not say so, and the person who wrote it will
+     be looking for a padding problem. Use `leading-snug` (19px) or leave the
+     scale's own 1.5 alone.
+
+     None of this is about Geist being a worse face. It is about the fact that
+     an explicit line-height shorter than the scale's is a bet on the metrics
+     of whichever face happens to be loaded, and that bet has now been lost
+     twice. */
+  /* Space Grotesk is UNCHANGED — H1/H2/H3 and the KPI figures are its job and
+     this swap did not touch it. Only the FALLBACK moved: it named Inter, which
+     index.html no longer requests, so a failed Space Grotesk fetch would have
+     dropped headings straight to system-ui. It names the body face now, which
+     is the face that is actually on the page. */
   --font-heading:
-    "Space Grotesk", "Inter", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Space Grotesk", "Geist", "Geist Sans", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: var(--font-heading);
 
   --text-h1: 2.25rem;
@@ -1011,9 +1059,11 @@
      day the typeface changes, which is the day you least want to be editing
      call sites. `font-brand` survives the next change too.
 
-     Since 2026-10-18 it resolves to Inter like everything else (see the
-     TYPEFACE note at the top of this sheet); the token stays so the wordmark
-     can be given its own face again in one line.
+     Since 2026-10-18 it resolves to whatever the body face is — Geist as of
+     2026-12-12 (see the TYPEFACE note at the top of this sheet). The token
+     stays so the wordmark can be given its own face again in one line, and
+     naming the ROLE rather than the family is why the Geist swap did not have
+     to touch it at all.
 
      `--color-brand-logo` is the one that ALTERNATES, and it is the whole
      theme-switch mechanism for the mark: the lockup's ink on white here, the
@@ -1050,7 +1100,10 @@
      should be emerald in dark too, delete the override below and this var()
      resolves to #10B981 there on its own. */
   /* The "Monticello Villas" wordmark, in Groote (see the @font-face at the
-     top of this sheet), falling back to Inter if the file cannot load. */
+     top of this sheet), falling back to the body face if the file cannot load.
+     That fallback is why the line-height here is `leading-relaxed` and not
+     `leading-tight`: Groote's em box is taller than its nominal size, and
+     `truncate` makes the line box a clip box. See CollapsibleSidebar. */
   --font-brand: 'Groote', var(--font-sans);
 
   --color-brand-dark: #05171B;
@@ -1977,7 +2030,7 @@
   }
 
   /* Tabular figures, everywhere numbers are read in a column.
-     Inter ships proportional figures by default — lovely in a sentence, wrong
+     Geist ships proportional figures by default — lovely in a sentence, wrong
      in a table, where a column of "11:07" and "12:44" will not align on the
      colon unless every digit claims the same advance width. `tnum` is the
      OpenType feature that fixes it; `font-variant-numeric` is the modern
@@ -1987,10 +2040,19 @@
      the rule reads as "numbers in tables are tabular", not "the UI face needs
      a patch", and survives a future font swap.
 
-     That last clause has now been tested: the UI face WAS swapped, Figtree to
-     Inter, and this rule needed no change because it was never written about
-     Figtree. Inter defaults to proportional figures too and exposes the same
-     `tnum` feature, so the reasoning transferred with the name. */
+     That last clause has now been tested twice: the UI face was swapped
+     Figtree to Inter, and then Inter to Geist (2026-12-12), and this rule
+     needed no change either time because it was never written about a
+     particular face. Both defaulted to proportional figures and both expose
+     the same `tnum` feature, so the reasoning transferred with the name.
+
+     The Geist swap is the one where this was actually verified rather than
+     assumed: a face that did NOT expose `tnum` would leave every timestamp
+     and score column in both consoles silently mis-aligned, and nothing in
+     the build would have said so. Digit advance widths were measured in the
+     running portals — all ten identical under this rule, and deliberately
+     unequal with it off, which is what proves the feature is doing the
+     work rather than the face happening to be monospaced-ish. */
   table,
   .tabular,
   [class*='font-mono'] {
