@@ -10,6 +10,8 @@ import { SkeletonTableRows } from '@shared/components/Skeleton'
 import SearchField from '@shared/components/SearchField'
 import { formatDateTime } from '@shared/lib/dates'
 import DataTable from '@shared/components/DataTable'
+import TablePagination from '@shared/components/TablePagination'
+import { usePagination } from '@shared/hooks/usePagination'
 
 /**
  * The recycle bin — the only place Restore and Permanent Delete live.
@@ -42,6 +44,14 @@ export default function DeletedReportsTable({ incidents = [], loading = false, o
       // Most recently binned first — that's what an admin is usually undoing.
       .sort((a, b) => (b.deletedAt?.getTime?.() ?? 0) - (a.deletedAt?.getTime?.() ?? 0))
   }, [incidents, search])
+
+  /**
+   * Paged (audit, 2026-12-12), like the Residents, Security accounts and
+   * Reports lists it sits beside — it rendered the whole trash. Select-all
+   * and the purge still act on `rows`, the full filtered set, because
+   * "select all" on a trash view means the trash, not this page of it.
+   */
+  const { page, rowsPerPage, pageRows, setPage, setRowsPerPage } = usePagination(rows)
 
   const allSelected = rows.length > 0 && rows.every((row) => selectedIds.has(row.id))
   const someSelected = selectedIds.size > 0 && !allSelected
@@ -176,7 +186,7 @@ export default function DeletedReportsTable({ incidents = [], loading = false, o
                 </td>
               </tr>
             ) : (
-              rows.map((incident) => (
+              pageRows.map((incident) => (
                 // Same rule as the Audit History table: the row opens the
                 // report, only the checkbox selects. A row click used to toggle
                 // selection here, staging a report for permanent purge.
@@ -185,6 +195,10 @@ export default function DeletedReportsTable({ incidents = [], loading = false, o
                   onClick={() => onOpenReport?.(incident.id)}
                   role={onOpenReport ? 'button' : undefined}
                   tabIndex={onOpenReport ? 0 : undefined}
+                  /* The only row-click table of the set that announced itself
+                     as an unnamed button. Named like its siblings. (audit,
+                     2026-12-12) */
+                  aria-label={onOpenReport ? `Open deleted report ${incident.id}` : undefined}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget || !onOpenReport) return
                     if (event.key === 'Enter' || event.key === ' ') {
@@ -233,6 +247,15 @@ export default function DeletedReportsTable({ incidents = [], loading = false, o
               ))
             )}
       </DataTable>
+
+      <TablePagination
+        page={page}
+        rowsPerPage={rowsPerPage}
+        totalItems={rows.length}
+        onPageChange={setPage}
+        onRowsPerPageChange={setRowsPerPage}
+        itemLabel="deleted report"
+      />
 
       <ConfirmDialog
         open={Boolean(confirming)}

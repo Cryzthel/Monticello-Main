@@ -77,7 +77,14 @@ export default function PanicAlertBeacon() {
           </span>
           {/* opacity-90 measures 5.45:1 on this plate — see the floor
               documented on the shared `.sos-banner` style. */}
-          <span className="mt-0.5 block truncate text-small leading-none opacity-90">
+          {/* `leading-tight`, not `leading-none` (audit, 2026-12-12).
+              `truncate` makes the line box a clip box, and `leading-none` set
+              it to exactly 12px while Inter's glyph box at this size is 14px —
+              so the descender of "open dispatch" and the middle dot were
+              shaved on every guardhouse page that showed this beacon. The line
+              ABOVE is the same 12px at `leading-tight` (14.4px) and has never
+              clipped, which is the value matched here. */}
+          <span className="mt-0.5 block truncate text-small leading-tight opacity-90">
             {unattended ? `${unattended} unattended · open dispatch` : 'Open dispatch'}
           </span>
         </span>

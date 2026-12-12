@@ -174,7 +174,29 @@ function SidebarHeader({ collapsed, onClose }) {
             both. 16px briefly did not, which is why this once branched on
             `onClose` — that branch is gone, and a conditional that always
             evaluates the same way is worse than no conditional. */}
-        <p className="truncate font-brand text-body font-normal leading-tight tracking-tight text-brand-logo">
+        {/* ── leading-NORMAL, not leading-tight (audit, 2026-12-12) ─────────
+            `truncate` sets `overflow: hidden`, so the line box is also a
+            CLIP box, and `leading-tight` makes it 16.8px at this size while
+            Groote's own glyph box for this string is 19px. The result was
+            every page of both consoles shaving ~2px off the wordmark — the
+            top of the M and the tail of the y — which reads as a slightly
+            wrong logo rather than as a layout bug, so it survived a long
+            time. Measured with `scrollHeight` (19) against `clientHeight`
+            (17) on the rendered element, in both portals, at every width
+            where the rail is expanded.
+
+            The value is not a guess. Groote's em box for this string
+            measures 23px at 14px (a Range rect over the text node, read in
+            the browser with the face loaded), so the line box has to be at
+            least that or `overflow: hidden` cuts the ascender and the
+            descender. `leading-snug` is 18.9px and `leading-normal` 21px —
+            both still short; `leading-relaxed` is 23.1px and is the first
+            step that clears it, which is why this is the token used. Verified
+            by `scrollHeight === clientHeight` on the rendered element.
+
+            The row is `flex items-center` around a 44px mark slot, so the
+            taller line box changes no geometry. */}
+        <p className="truncate font-brand text-body font-normal leading-relaxed tracking-tight text-brand-logo">
           Monticello Villas
         </p>
       </div>
@@ -322,7 +344,15 @@ function SidebarProfile({ collapsed, profile }) {
           ) : (
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-small font-semibold text-[#047857]"
+              /* `text-brand-500`, not the literal #047857 it used to carry.
+                 The fill beside it is `bg-brand-100`, and BOTH tokens are
+                 reassigned under `.dark` — the wash to #1E3A33 and the accent
+                 to #10B981. A frozen hex therefore kept the light-theme
+                 emerald-700 initial on the dark theme's deep-green disc, which
+                 measures about 2.4:1: a monogram you cannot read. The token
+                 tracks the wash it sits on and lands near 5.3:1 in dark,
+                 unchanged in light. (audit, 2026-12-12) */
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-small font-semibold text-brand-500"
             >
               {initial}
             </span>

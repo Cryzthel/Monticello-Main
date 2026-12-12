@@ -282,7 +282,12 @@ function ProfileCard({ settings }) {
           ) : (
             <span
               aria-hidden="true"
-              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-h3 font-semibold text-[#047857]"
+              /* `text-brand-500`, not a frozen #047857 — the same dark-theme
+                 contrast failure fixed in CollapsibleSidebar: `bg-brand-100`
+                 becomes #1E3A33 under `.dark` while the literal stayed
+                 emerald-700, leaving the initial at roughly 2.4:1 on its own
+                 disc. (audit, 2026-12-12) */
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-100 text-h3 font-semibold text-brand-500"
             >
               {initial}
             </span>

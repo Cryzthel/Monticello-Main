@@ -34,6 +34,8 @@ import { Skeleton } from '@shared/components/Skeleton'
 import SearchField from '@shared/components/SearchField'
 import { formatDateTime } from '@shared/lib/dates'
 import DataTable from '@shared/components/DataTable'
+import TablePagination from '@shared/components/TablePagination'
+import { usePagination } from '@shared/hooks/usePagination'
 
 /*
  * ── WHY THERE IS NO CATEGORY FILTER ──────────────────────────────────────────
@@ -243,6 +245,21 @@ export default function SecurityReportsPage() {
       })
       .sort((a, b) => (b.reportedAt?.getTime?.() ?? 0) - (a.reportedAt?.getTime?.() ?? 0))
   }, [officerReports, view, status, priority, range, customFrom, customTo, search])
+
+  /**
+   * The inbox pages now (audit, 2026-12-12) — it rendered every officer
+   * report the filters left, while nine sibling tables across the two
+   * consoles page at ten.
+   *
+   * ── WHAT IS PAGED AND WHAT IS NOT ───────────────────────────────────────
+   * The page slice feeds the two LAYOUTS (the phone card list and the desktop
+   * table), so both show the same page. It deliberately does NOT feed the
+   * select-all checkbox or the bulk actions: those still act on `rows`, the
+   * whole filtered set. "Select all" on a filtered inbox means every report
+   * the filter left — which is what an admin archiving a month's reviewed
+   * reports is asking for — not whichever ten happen to be on screen.
+   */
+  const { page, rowsPerPage, pageRows, setPage, setRowsPerPage } = usePagination(rows)
 
   const counts = useMemo(
     () => ({
@@ -547,7 +564,7 @@ export default function SecurityReportsPage() {
               </div>
             ) : (
               <ul>
-                {rows.map((report) => (
+                {pageRows.map((report) => (
                   <ReportCard
                     key={report.id}
                     report={report}
@@ -604,7 +621,7 @@ export default function SecurityReportsPage() {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((report) => {
+                  pageRows.map((report) => {
                     const checked = selectedIds.has(report.id)
                     const officer = staffById.get(report.reporterUid)
                     const review = reviewState(report)
@@ -681,6 +698,17 @@ export default function SecurityReportsPage() {
                   })
                 )}
           </DataTable>
+
+          {/* Sibling of the scroll region, inside the Card — see
+              TablePagination for why that is what keeps it pinned. */}
+          <TablePagination
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalItems={rows.length}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+            itemLabel="officer report"
+          />
         </Card>
       </div>
 

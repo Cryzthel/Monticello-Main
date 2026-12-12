@@ -397,11 +397,32 @@ export default function IncidentsTable({
                 <tr
                   key={incident.id}
                   onClick={() => onSelect?.(incident)}
+                  /* ── THE ROW IS A CONTROL, SO IT TAKES THE KEYBOARD ────────
+                     Opening a ticket is the primary action of this table and
+                     it was mouse-only: a bare `onClick` on a `<tr>`, which is
+                     not focusable and answers no key. An operator working the
+                     queue from the keyboard could reach the select checkbox
+                     and the row menu and never the record itself.
+
+                     `tabIndex` + Enter/Space + an `aria-label`, the pattern
+                     AnnouncementsTable and SecurityDirectoryTable already use;
+                     this brings the rest of the tables into line with them.
+                     The `event.target === event.currentTarget` guard is what
+                     stops Space on the row's own checkbox also opening the
+                     modal. (audit, 2026-12-12) */
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault()
+                      onSelect?.(incident)
+                    }
+                  }}
+                  tabIndex={0}
+                  aria-label={`${formatCategory(incident.category)} report, ${incident.status}, ${incident.location ?? 'location unknown'}`}
                   // The flash decays over 2s and then the class is dropped, so
                   // a row is never permanently marked new. `forwards` is
                   // deliberately absent — the end state is transparent, which
                   // is also the resting state, so there is nothing to hold.
-                  className={`data-row cursor-pointer border-t border-divider ${
+                  className={`data-row cursor-pointer border-t border-divider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 ${
                     freshIds.has(incident.id) ? 'animate-[rowFlash_2s_ease-out]' : ''
                   }`}
                 >

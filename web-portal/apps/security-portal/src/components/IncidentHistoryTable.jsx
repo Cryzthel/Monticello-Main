@@ -167,7 +167,17 @@ export default function IncidentHistoryTable({
                 <tr
                   key={report.id}
                   onClick={() => onSelect?.(report)}
-                  className="data-row group cursor-pointer border-t border-divider"
+                  /* Keyboard parity with the other row-click tables — see the
+                     note in the shared IncidentsTable. (audit, 2026-12-12) */
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault()
+                      onSelect?.(report)
+                    }
+                  }}
+                  tabIndex={0}
+                  aria-label={`${formatCategory(report.category)} report, ${report.status}, ${report.location ?? 'location unknown'}`}
+                  className="data-row group cursor-pointer border-t border-divider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40"
                 >
                   {/* Machine data — mono, so a reference read off a radio can
                       be compared glyph-by-glyph down the column. The SAME

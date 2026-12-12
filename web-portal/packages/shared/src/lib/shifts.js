@@ -2,8 +2,11 @@ import {
   addDoc,
   collection,
   doc,
-  updateDoc,
+  getDocs,
+  query,
   serverTimestamp,
+  updateDoc,
+  where,
 } from 'firebase/firestore'
 import { auth, db } from '@shared/lib/firebase'
 
@@ -81,10 +84,41 @@ export function mapShiftDoc(d) {
  * lock. It is written at CREATE, which the rules allow freely — but note that
  * the UPDATE rule whitelists keys with `hasOnly`, so 'shift' had to be added
  * there too or clock-out would start failing the moment this field existed.
+ *
+ * ── ONE OPEN SHIFT PER OFFICER, CHECKED HERE ────────────────────────────────
+ * This used to create a row unconditionally, on the reasoning that the only
+ * thing offering it was a button that renders solely when the officer is off
+ * duty. That reasoning held until GuardStatusWidget read an unresolved duty
+ * state as "off duty" and offered the button anyway (audit, 2026-12-12 — that
+ * is fixed at the widget too). The consequence is not recoverable from either
+ * console: a second concurrent shift lands on the row the admin timesheet is
+ * billed from, and a shift is immutable once closed.
+ *
+ * So the invariant is asserted where it belongs — beside the write — rather
+ * than trusted to every present and future caller. One extra read on an action
+ * a guard performs twice a shift.
+ *
+ * Deliberately not a transaction: there is no document to contend on (the
+ * write is an `addDoc`), and the race this closes is a human one — the same
+ * officer pressing a button on one console while another console's listener
+ * has not caught up — not two simultaneous writes.
  */
 export async function clockIn({ name, email, role, shift, location = null } = {}) {
   const user = auth.currentUser
   if (!user) throw new Error('Not signed in.')
+
+  const openShifts = await getDocs(
+    query(
+      collection(db, 'guard_shifts'),
+      where('guardUid', '==', user.uid),
+      where('timeOut', '==', null),
+    ),
+  )
+  if (!openShifts.empty) {
+    // Phrased for the officer reading the toast, not for the developer: they
+    // are already on duty, which is the fact, and nothing has gone wrong.
+    throw new Error('You are already clocked in — this console was still catching up.')
+  }
 
   const ref = await addDoc(collection(db, 'guard_shifts'), {
     guardUid: user.uid,

@@ -176,7 +176,27 @@ export default function ArchiveTable({ incidents = [], events = [], loading = fa
               <tr
                 key={row.id}
                 onClick={opens ? () => onOpenReport(row.reportId) : undefined}
-                className={`border-t border-divider ${opens ? 'data-row cursor-pointer' : ''}`}
+                /* Keyboard parity with the other row-click tables — see the
+                   note in IncidentsTable. Only the rows that actually open
+                   something become focusable: a `tabIndex` on an inert row
+                   would be a dead stop in the tab order. (audit, 2026-12-12) */
+                onKeyDown={
+                  opens
+                    ? (event) => {
+                        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                          event.preventDefault()
+                          onOpenReport(row.reportId)
+                        }
+                      }
+                    : undefined
+                }
+                tabIndex={opens ? 0 : undefined}
+                aria-label={opens ? `${row.label ?? 'Archived record'}, ${stamp(row.at)}` : undefined}
+                className={`border-t border-divider ${
+                  opens
+                    ? 'data-row cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40'
+                    : ''
+                }`}
               >
                 <td className="whitespace-nowrap px-4 py-3.5 font-mono text-small text-text-secondary">
                   {stamp(row.at)}

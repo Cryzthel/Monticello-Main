@@ -19,6 +19,8 @@ import { ACCOUNT_STATUS, STATUS_LABELS, STATUS_TONES } from '@/lib/securityAccou
 import { formatDate, formatDateTime, formatInZone, formatTime } from '@shared/lib/dates'
 import { useNow } from '@shared/hooks/useNow'
 import DataTable from '@shared/components/DataTable'
+import TablePagination from '@shared/components/TablePagination'
+import { usePagination } from '@shared/hooks/usePagination'
 
 /**
  * The security personnel directory.
@@ -153,6 +155,15 @@ export default function SecurityDirectoryTable({
   // the page sits open; presence itself arrives through the live listener.
   const now = useNow()
 
+  /**
+   * The roster pages now (audit, 2026-12-12). It rendered every credential
+   * the estate has ever issued, while nine sibling tables across the two
+   * consoles page at ten — the same inconsistency the Residents table had.
+   * Paged off `accounts`, which is what the status filter above has already
+   * left, so the footer counts the rows the admin can reach.
+   */
+  const { page, rowsPerPage, pageRows, setPage, setRowsPerPage } = usePagination(accounts)
+
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
       {/* `overflow-x-auto`, not just `-y`. The six columns have a real
@@ -215,7 +226,7 @@ export default function SecurityDirectoryTable({
                 </td>
               </tr>
             ) : (
-              accounts.map((account) => {
+              pageRows.map((account) => {
                 const active = account.status === ACCOUNT_STATUS.active
                 const revoked = account.status === ACCOUNT_STATUS.revoked
 
@@ -408,6 +419,16 @@ export default function SecurityDirectoryTable({
               })
             )}
       </DataTable>
+
+      {/* Sibling of the scroll region, inside the Card — see TablePagination. */}
+      <TablePagination
+        page={page}
+        rowsPerPage={rowsPerPage}
+        totalItems={accounts.length}
+        onPageChange={setPage}
+        onRowsPerPageChange={setRowsPerPage}
+        itemLabel="security account"
+      />
     </Card>
   )
 }

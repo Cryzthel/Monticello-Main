@@ -29,7 +29,28 @@ import { shiftForTime, formatElapsed } from '@shared/lib/shiftTypes'
  * single press with no way back.
  */
 export default function GuardStatusWidget() {
-  const { openShift, busy, error, toggle } = useDutyStatus()
+  /**
+   * ── `loading` IS READ HERE NOW, AND THAT IS THE POINT OF IT ──────────────
+   * useDutyStatus returns `loading` as a deliberate third state, and says
+   * why in its own header: "treating 'not yet known' as 'off duty' would
+   * flash the lock screen at a guard who IS clocked in". DutyLockOverlay
+   * honours it. This widget did not — it destructured only `openShift` — so
+   * on every cold load (a fresh sign-in, a machine with no warm Firestore
+   * cache) the top bar told an on-duty officer "Off duty" and offered them an
+   * ENABLED "Clock in".
+   *
+   * The cost is not cosmetic. `clockIn` does not check for an existing open
+   * shift — it cannot cheaply, and it has never needed to, because the only
+   * thing that ever offered it was this button. Pressing it in that window
+   * opens a SECOND concurrent shift for the same officer, on the
+   * `guard_shifts` row the admin timesheet is billed from, and a closed shift
+   * is immutable by rule, so the duplicate cannot be tidied away from either
+   * console afterwards.
+   *
+   * So until the answer is in, the pill says it is checking and the control
+   * is disabled. (audit, 2026-12-12)
+   */
+  const { openShift, loading, busy, error, toggle } = useDutyStatus()
 
   const onDuty = Boolean(openShift)
 
@@ -68,7 +89,11 @@ export default function GuardStatusWidget() {
           <span className="h-2 w-2 rounded-full bg-text-muted" aria-hidden="true" />
         )}
 
-        <span>{onDuty ? 'On duty' : 'Off duty'}</span>
+        {/* "Checking…" rather than a confident "Off duty" while the shift
+            query is still out. An unknown state named as unknown is the one
+            honest reading of it, and it is also what stops the officer
+            pressing the control beside it. */}
+        <span>{loading ? 'Checking…' : onDuty ? 'On duty' : 'Off duty'}</span>
 
         {/*
           The running shift, at a size someone can actually read across a
@@ -97,10 +122,10 @@ export default function GuardStatusWidget() {
         <button
           type="button"
           onClick={() => toggle({ shift: shiftForTime() })}
-          disabled={busy}
+          disabled={busy || loading}
           className="btn btn-sm btn-success"
         >
-          {busy ? (
+          {busy || loading ? (
             <Loader2 size="sm" className="animate-spin" aria-hidden="true" />
           ) : (
             <LogIn size="sm" aria-hidden="true" />

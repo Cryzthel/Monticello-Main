@@ -229,6 +229,7 @@ export default function SecurityAuditLog() {
         onPageChange={setPage}
         onRowsPerPageChange={setRowsPerPage}
         itemLabel="log entry"
+        itemLabelPlural="log entries"
       />
     </Card>
   )

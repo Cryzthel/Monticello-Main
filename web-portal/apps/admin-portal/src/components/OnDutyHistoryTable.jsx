@@ -259,7 +259,17 @@ export default function OnDutyHistoryTable() {
                   <tr
                     key={guard.key}
                     onClick={() => setOpenGuard(guard.key)}
-                    className="data-row cursor-pointer border-t border-divider"
+                    /* Keyboard parity with the other row-click tables — see
+                       the note in IncidentsTable. (audit, 2026-12-12) */
+                    onKeyDown={(event) => {
+                      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault()
+                        setOpenGuard(guard.key)
+                      }
+                    }}
+                    tabIndex={0}
+                    aria-label={`${guard.name}, shift record`}
+                    className="data-row cursor-pointer border-t border-divider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40"
                   >
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-3">

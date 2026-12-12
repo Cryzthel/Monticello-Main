@@ -31,6 +31,8 @@ import {
 } from '@shared/lib/addressQuery'
 import { formatDate } from '@shared/lib/dates'
 import DataTable from '@shared/components/DataTable'
+import TablePagination from '@shared/components/TablePagination'
+import { usePagination } from '@shared/hooks/usePagination'
 
 // `all` is the default and is deliberately first: the table's job is to show
 // every registered account, and the status tabs are a filter on top of that
@@ -132,6 +134,21 @@ export default function ResidentsPage() {
       // Newest applications first — that's the queue an admin works down.
       .sort((a, b) => (b.createdAt?.getTime?.() ?? 0) - (a.createdAt?.getTime?.() ?? 0))
   }, [residents, tab, parsedQuery])
+
+  /**
+   * ── THIS TABLE PAGES NOW (audit, 2026-12-12) ──────────────────────────────
+   * It rendered every matching registration — one row per household in the
+   * subdivision — while nine sibling tables across the two consoles page at
+   * ten. That is the inconsistency; the cost of it is that the queue an admin
+   * works down (newest application first) sits at the top of a list whose
+   * length is the size of the estate, with the tab counts above it the only
+   * way to know how far it goes.
+   *
+   * Paged off `rows`, which is what the tab, the search and the address
+   * parser have already left, so the footer's count is the set the admin can
+   * actually reach.
+   */
+  const { page, rowsPerPage, pageRows, setPage, setRowsPerPage } = usePagination(rows)
 
   // Re-derived from the live collection so the drawer reflects an approval
   // the instant onSnapshot echoes it back.
@@ -277,11 +294,25 @@ export default function ResidentsPage() {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((resident) => (
+                  pageRows.map((resident) => (
                     <tr
                       key={resident.id}
                       onClick={() => setSelectedId(resident.id)}
-                      className="data-row cursor-pointer border-t border-divider"
+                      /* Keyboard parity with the other row-click tables — see
+                         the note in IncidentsTable. This one matters most of
+                         the set: opening the row is how a resident is verified
+                         or rejected, so mouse-only meant the whole
+                         verification queue was mouse-only. (audit,
+                         2026-12-12) */
+                      onKeyDown={(event) => {
+                        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                          event.preventDefault()
+                          setSelectedId(resident.id)
+                        }
+                      }}
+                      tabIndex={0}
+                      aria-label={`${resident.name}, ${resident.status}`}
+                      className="data-row cursor-pointer border-t border-divider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40"
                     >
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
@@ -324,6 +355,18 @@ export default function ResidentsPage() {
                   ))
                 )}
           </DataTable>
+
+          {/* Sibling of the scroll region, inside the Card — the placement
+              IncidentsTable documents, which is what keeps the footer pinned
+              rather than scrolling with the last row. */}
+          <TablePagination
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalItems={rows.length}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+            itemLabel="resident"
+          />
         </Card>
       </div>
 

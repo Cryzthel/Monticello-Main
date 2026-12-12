@@ -26,6 +26,16 @@ export default function TablePagination({
   onRowsPerPageChange,
   /** Singular noun for the range indicator: "48 incident tickets". */
   itemLabel = 'item',
+  /**
+   * The plural, for any noun that does not take a bare `s`.
+   *
+   * Added because the default did exactly what a bare `+ 's'` always
+   * eventually does: the Security Accounts change log passes "log entry" and
+   * the footer read "0 of 0 log entrys" (audit, 2026-12-12). A real
+   * pluralizer would be a library for ten call sites; an explicit plural is
+   * one word at the one call site that needs it, and it cannot be wrong.
+   */
+  itemLabelPlural,
 }) {
   const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage))
   const safePage = Math.min(page, totalPages)
@@ -35,7 +45,7 @@ export default function TablePagination({
   const firstItem = totalItems === 0 ? 0 : (safePage - 1) * rowsPerPage + 1
   const lastItem = Math.min(safePage * rowsPerPage, totalItems)
 
-  const plural = totalItems === 1 ? itemLabel : `${itemLabel}s`
+  const plural = totalItems === 1 ? itemLabel : (itemLabelPlural ?? `${itemLabel}s`)
 
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-hairline px-4 py-3">
