@@ -99,7 +99,26 @@ function sweepSettings(raw) {
     hazardTtlHours: clamp(incidents.hazardTtlHours, LIMITS.hazardTtlHours),
     ackTargetMinutes: clamp(incidents.ackTargetMinutes, LIMITS.ackTargetMinutes),
     resolveTargetHours: clamp(incidents.resolveTargetHours, LIMITS.resolveTargetHours),
-    auditRetentionDays: AUDIT_RETENTION_DAYS.includes(retention) ? retention : 90,
+    // ── THE FALLBACK KEEPS, IT DOES NOT DELETE (audit, 2026-12-12) ─────────
+    //
+    // This fell back to 90, so a document without the field — an estate that
+    // never opened Settings, a field an older build never wrote, a value
+    // someone mistyped in the Firebase console — silently opted into
+    // irreversible deletion of `provisioning_logs` rows older than 90 days.
+    // Nobody chose that, and the one pass in this sweep that cannot be undone
+    // is the one it turned on by default.
+    //
+    // 0 is "keep indefinitely", and `retentionCutoff` returns null for it, so
+    // the pass computes no cutoff and deletes nothing. An administrator who
+    // wants a retention window still picks 30, 60 or 90 in Settings and that
+    // choice is honoured exactly as before — this changes only what happens
+    // when there is no choice to honour.
+    //
+    // The file header's contract ("resolve to the current behaviour rather
+    // than to an extreme") is what argues for this: between keeping an audit
+    // trail and destroying it, keeping is the conservative reading, and for a
+    // SECURITY log it is the only defensible one.
+    auditRetentionDays: AUDIT_RETENTION_DAYS.includes(retention) ? retention : 0,
   };
 }
 

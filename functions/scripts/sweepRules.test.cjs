@@ -83,7 +83,11 @@ check("sweepSettings falls back to current behaviour on an empty document", () =
   assert.strictEqual(s.hazardTtlHours, 72);
   assert.strictEqual(s.ackTargetMinutes, 5);
   assert.strictEqual(s.resolveTargetHours, 24);
-  assert.strictEqual(s.auditRetentionDays, 90);
+  // The four above fall back to the behaviour that was hard-coded before each
+  // became a setting. Retention is the exception, and deliberately so: there
+  // was no retention before it was a setting, so "current behaviour" for an
+  // empty document is to delete nothing (audit, 2026-12-12).
+  assert.strictEqual(s.auditRetentionDays, 0);
 });
 check("sweepSettings survives null and a document with no groups", () => {
   assert.strictEqual(sweepSettings(null).escalateAfterMinutes, 3);
@@ -133,8 +137,18 @@ check("a stored null clamps to the minimum, matching the web sanitizer", () => {
 check("sweepSettings accepts only offered retention windows", () => {
   assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: 30 } }).auditRetentionDays, 30);
   assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: 0 } }).auditRetentionDays, 0);
-  assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: 45 } }).auditRetentionDays, 90);
-  assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: -1 } }).auditRetentionDays, 90);
+  // ── AN UNREADABLE VALUE KEEPS THE LOG (audit, 2026-12-12) ────────────────
+  // These asserted 90, which is what made "nobody set a retention policy"
+  // and "somebody chose 90 days" indistinguishable to the one pass in this
+  // sweep that cannot be undone. 0 is "keep indefinitely" and produces no
+  // cutoff. If you are here because this test failed after changing the
+  // fallback back to 90, that is the regression, not the test.
+  assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: 45 } }).auditRetentionDays, 0);
+  assert.strictEqual(sweepSettings({ organisation: { auditRetentionDays: -1 } }).auditRetentionDays, 0);
+  // The absent cases, which are the ones that actually occur in production:
+  // an estate that never opened Settings, and a pre-settings document.
+  assert.strictEqual(sweepSettings({}).auditRetentionDays, 0);
+  assert.strictEqual(sweepSettings({ organisation: {} }).auditRetentionDays, 0);
 });
 
 // ── 1. SOS escalation ───────────────────────────────────────────────────────

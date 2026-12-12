@@ -185,7 +185,16 @@ export const DEFAULTS = Object.freeze({
     contactEmail: '',
     officeHours: '',
     logoUrl: '',
-    auditRetentionDays: 90,
+    // 0, NOT 90 (audit, 2026-12-12). This value is both the Settings default
+    // and the fallback every unreadable stored value lands on, in this
+    // sanitizer and in `sweepSettings` in functions/sweepRules.js. At 90, an
+    // estate that never set a retention policy had one anyway, and the sweep
+    // deleted `provisioning_logs` rows past 90 days — the only irreversible
+    // pass it runs. Keeping is the conservative default for a security log;
+    // 30/60/90 remain one click away and are honoured when chosen.
+    // CHANGE BOTH FILES TOGETHER — scripts/agreement.mjs runs the two
+    // sanitizers over the same matrix and fails if they disagree.
+    auditRetentionDays: 0,
     timeZone: DEFAULT_TIME_ZONE,
   }),
 

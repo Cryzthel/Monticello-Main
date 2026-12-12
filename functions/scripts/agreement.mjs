@@ -26,7 +26,7 @@
  * runnable; this is the deeper check to run when either sanitizer is touched.
  */
 
-import { createRequire } from 'module'
+import { createRequire, registerHooks } from 'module'
 import { fileURLToPath, pathToFileURL } from 'url'
 import path from 'path'
 
@@ -35,6 +35,34 @@ const require = createRequire(import.meta.url)
 // back "/C:/Users/..." with the separators still percent-encoded, and
 // path.resolve then prepends the drive again.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+// ── TEACHING NODE THE `@shared` ALIAS (2026-12-12) ──────────────────────────
+//
+// `systemSettingsStore.js` imports '@shared/lib/dates', which is a Vite
+// `resolve.alias` — a build-tool concept Node knows nothing about. So this
+// script died on ERR_MODULE_NOT_FOUND before it compared anything, and had
+// been doing so since that import was added. It did not report a
+// disagreement; it never ran. That matters more than the lines it checks:
+// the whole reason the two sanitizers are allowed to be separate files is
+// that something proves they agree, and for a while nothing did.
+//
+// `registerHooks` (Node 22.15+/24) resolves the alias the same way the Vite
+// config does — `@shared` -> web-portal/packages/shared/src — in-process,
+// with no loader flag and no change to the module under test.
+const SHARED_ROOT = path.join(root, 'web-portal', 'packages', 'shared', 'src')
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '@shared' || specifier.startsWith('@shared/')) {
+      const rest = specifier.slice('@shared'.length).replace(/^\//, '')
+      // The alias points at a directory of extensionless specifiers, so try
+      // the bare path first and fall back to `.js`, which is all this tree uses.
+      const base = path.join(SHARED_ROOT, rest)
+      const target = path.extname(base) ? base : `${base}.js`
+      return { url: pathToFileURL(target).href, shortCircuit: true }
+    }
+    return nextResolve(specifier, context)
+  },
+})
 
 const web = await import(
   pathToFileURL(
