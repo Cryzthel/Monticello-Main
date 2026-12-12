@@ -87,8 +87,19 @@ workflows:
             echo "WARNING: MAPBOX_ACCESS_TOKEN (public pk. token) is not set."
             echo "The build will succeed and every map in the app will render empty."
           fi
-          # This step also generates ios/Podfile (absent from the repo, as Flutter
-          # recreates it) and runs pod install, which is why ~/.netrc comes first.
+          # Build through CocoaPods, not Swift Package Manager.
+          #
+          # Flutter 3.44 turns SPM on by default, and SPM fetches Mapbox's
+          # binary targets (MapboxCoreMaps, MapboxCommon) straight from
+          # api.mapbox.com. xcodebuild's package resolution does not present
+          # the ~/.netrc credentials written above, so every one of those
+          # downloads comes back 401 and the build dies before it compiles a
+          # line. CocoaPods does read ~/.netrc, and the plugin ships a podspec
+          # for exactly this, so the supported path here is the older one.
+          flutter config --no-enable-swift-package-manager
+          # The build also generates ios/Podfile (absent from the repo, as
+          # Flutter recreates it) and runs pod install, which is why ~/.netrc
+          # comes first.
           flutter build ios \
             --release \
             --no-codesign \
