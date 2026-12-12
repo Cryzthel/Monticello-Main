@@ -1,0 +1,147 @@
+# Installing the resident app on an iPhone from the Windows laptop
+
+No Mac, no App Store, no $99 Apple Developer membership. The build happens on a
+rented macOS machine (Codemagic); the signing and the install happen on this
+laptop (Sideloadly).
+
+The split matters, because it is the one thing the pasted walkthrough gets
+wrong: **Codemagic's "Connect to Apple Developer Portal" / iOS code signing
+section cannot be used with a free Apple ID.** It needs an App Store Connect
+API key, and only a paid membership can create one. So Codemagic is told not to
+sign at all ([`codemagic.yaml`](codemagic.yaml) passes `--no-codesign`), and
+Sideloadly does the signing locally against the free Apple ID and the attached
+iPhone. Everything else in that walkthrough holds.
+
+## What this app's build needs that a plain Flutter app does not
+
+| Thing | Why |
+| --- | --- |
+| `MAPBOX_DOWNLOADS_TOKEN` (secret `sk.`) | CocoaPods fetches the Mapbox iOS SDK from a private registry. No token, no `pod install`, no build. |
+| `MAPBOX_ACCESS_TOKEN` (public `pk.`) | Compiled into the binary via `String.fromEnvironment`. Cannot be added later — a build without it installs fine and draws empty maps. |
+| Nothing for Firebase | `ios/Runner/GoogleService-Info.plist` and `lib/core/firebase/firebase_options.dart` are both committed and both say `com.example.monticelloVillasApp`. |
+
+**Do not change the bundle ID.** It reads oddly (`com.example.…`), but it is
+the ID the iOS app is registered under in the Firebase project and it is
+hard-coded in `firebase_options.dart`, the Xcode project and
+`GoogleService-Info.plist`. Renaming it means re-registering the iOS app in the
+Firebase console. Sideloading `com.example.*` is fine.
+
+---
+
+## One-time setup
+
+### 1. On this laptop — check the project builds
+
+```powershell
+flutter clean
+```
+
+```powershell
+flutter pub get
+```
+
+```powershell
+flutter analyze
+```
+
+`flutter analyze` reports pre-existing errors in orphaned files that nothing
+reachable imports; the app builds and the test suite passes regardless. Judge a
+new error by whether it is in a file this change touched, not by the count.
+
+### 2. Push the branch to GitHub
+
+Codemagic builds what is on GitHub, not what is on this disk.
+
+```powershell
+git push origin web-portal-and-dispatch
+```
+
+### 3. Mapbox tokens
+
+At <https://account.mapbox.com/access-tokens/>:
+
+- copy the existing public token (it is the `MAPBOX_ACCESS_TOKEN` value in the
+  gitignored `dart_defines.json` in this folder), and
+- create a second token with the **DOWNLOADS:READ** scope ticked. It starts
+  with `sk.` and is shown once — copy it immediately.
+
+### 4. Codemagic
+
+1. <https://codemagic.io/> → sign in with GitHub → add this repository.
+2. The repo now has a `codemagic.yaml`, so pick **yaml configuration**, not the
+   Workflow Editor. The UI's Flutter/Xcode/signing/publishing panels are then
+   ignored — the file sets all of it.
+3. Open the app's **Environment variables** and create a group named exactly
+   `monticello-ios` with:
+   - `MAPBOX_DOWNLOADS_TOKEN` = the `sk.` token, **Secure** ticked
+   - `MAPBOX_ACCESS_TOKEN` = the `pk.` token, **Secure** ticked
+4. Confirm **Publishing → App Store Connect is off**. It is not configured in
+   the yaml, so it is off; this is only worth a glance.
+
+A personal (not Team) Codemagic account gets 500 free macOS M2 minutes a month,
+reset on the 1st. A build of this project is roughly 15–25 minutes, so free
+minutes cover about twenty builds a month — which matters, because the 7-day
+expiry below means a reinstall every week.
+
+### 5. Sideloadly and iPhone support on Windows
+
+1. <https://sideloadly.io/> → **Download for Windows 64-bit** → install.
+2. Install **Apple Devices** from the Microsoft Store (or iTunes from
+   apple.com). Windows cannot see an iPhone without it.
+3. Reboot the laptop.
+4. If the Apple ID has 2FA — it does, by default — generate an **app-specific
+   password** at <https://account.apple.com/> → Sign-In and Security →
+   App-Specific Passwords. That is what Sideloadly wants, not the real
+   password.
+
+---
+
+## Every build
+
+### Build the IPA
+
+1. Codemagic → the app → **Start new build**.
+2. Workflow: **iOS unsigned IPA (for Sideloadly)**. Branch:
+   `web-portal-and-dispatch` (or whichever branch is being installed).
+3. **Start new build**, then wait 15–25 minutes.
+4. Green build → **Artifacts** → download `monticello-villas-<version>-unsigned.ipa`.
+
+If it fails, the step name says where:
+
+| Failing step | Cause |
+| --- | --- |
+| Authenticate CocoaPods… | `MAPBOX_DOWNLOADS_TOKEN` missing from the group, or the group is not named `monticello-ios`. |
+| Compile the iOS app… with a `401` or "Unable to find a specification" near Mapbox | The `sk.` token lacks DOWNLOADS:READ, or was revoked. |
+| Compile the iOS app… with Dart errors | A real compile error; it would fail on Android too. |
+
+### Install it
+
+1. Plug the iPhone into the laptop. On the phone: **Trust This Computer**.
+2. Open Sideloadly. The phone should appear in the device dropdown; if not,
+   open Apple Devices once, then reopen Sideloadly.
+3. Apple ID: the free Apple ID. IPA: the downloaded file. **Start**, then enter
+   the app-specific password.
+4. On the phone: **Settings → General → VPN & Device Management →** the Apple
+   ID under Developer App **→ Trust**.
+5. Launch it from the home screen.
+
+### Living with free-ID signing
+
+- **The app stops launching after 7 days.** Repeat only the install section —
+  the same IPA file can be re-signed, so no rebuild is needed unless the code
+  changed.
+- **Three sideloaded apps at a time**, across everything sideloaded with that
+  Apple ID.
+- **No push notifications.** There is no APNs entitlement, so FCM never gets a
+  token. The app handles that as a failed start-up step and keeps running:
+  in-app alerts, SOS (including the SMS fallback) and incident reporting all
+  work; only the OS-level banner does not arrive.
+- Signing in with a different Apple ID than the one used before replaces the
+  install; the app's own login is unaffected either way.
+
+## Sources
+
+- [Codemagic pricing and free minutes](https://docs.codemagic.io/billing/pricing/)
+- [Mapbox iOS SDK installation troubleshooting (netrc / DOWNLOADS:READ)](https://docs.mapbox.com/help/troubleshooting/ios-sdk-installation/)
+- [Mapbox Maps Flutter SDK install guide](https://docs.mapbox.com/flutter/maps/api/2.3.0/)
+- [Sideloadly](https://sideloadly.io/)

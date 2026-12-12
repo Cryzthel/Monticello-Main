@@ -1,0 +1,127 @@
+# Codemagic CI configuration — iOS builds for a Windows-only workstation.
+#
+# WHY THIS FILE EXISTS
+#
+# The whole project is developed on Windows. Windows cannot build an iOS app:
+# the toolchain (Xcode, CocoaPods, the iOS SDK) only runs on macOS. Codemagic
+# rents a macOS machine per build, so this file is the project's only route to
+# an installable iOS binary.
+#
+# WHY THE IPA IS UNSIGNED
+#
+# Signing on Codemagic needs an App Store Connect API key, and an API key needs
+# a paid ($99/yr) Apple Developer Program membership. A free Apple ID cannot
+# create one, so "Connect to Apple Developer Portal" in the Codemagic UI is a
+# dead end for this project today.
+#
+# The way around it is to split the two jobs that a normal iOS release does at
+# once. This workflow COMPILES (the part that needs macOS) and emits an
+# unsigned .ipa. Sideloadly on the Windows laptop SIGNS it, locally, with the
+# free Apple ID and the attached iPhone's provisioning — the part that does not
+# need macOS. See IOS_SIDELOAD_RUNBOOK.md for the Windows half.
+#
+# Consequences of free-ID signing, inherited from Apple and not from this file:
+# the app stops launching 7 days after Sideloadly signs it, only 3 sideloaded
+# apps may be installed at a time, and push notifications do not work (no APNs
+# entitlement) — the rest of the app, SOS included, runs normally.
+#
+# WHAT HAS TO BE SET IN CODEMAGIC BEFORE THE FIRST BUILD
+#
+# One environment variable group named `monticello-ios`, holding:
+#
+#   MAPBOX_DOWNLOADS_TOKEN  secret `sk.` token with the DOWNLOADS:READ scope,
+#                           from account.mapbox.com → Tokens. REQUIRED, and
+#                           mark it Secure. CocoaPods downloads the Mapbox iOS
+#                           SDK from a private registry that authenticates with
+#                           this token via ~/.netrc; without it `pod install`
+#                           fails and nothing compiles. This is NOT the token
+#                           the app uses at runtime.
+#   MAPBOX_ACCESS_TOKEN     public `pk.` token — the same value that
+#                           dart_defines.json holds locally. Baked into the
+#                           binary at compile time (String.fromEnvironment in
+#                           lib/core/config/map_constants.dart), which is why
+#                           it cannot be supplied later on Windows. Without it
+#                           the app runs but every map draws empty.
+#
+# dart_defines.json is gitignored on purpose, so Codemagic never sees it; the
+# variable group is this build's stand-in for that file.
+
+workflows:
+  ios-unsigned-ipa:
+    name: iOS unsigned IPA (for Sideloadly)
+    instance_type: mac_mini_m2   # the machine type personal accounts get free minutes on
+    max_build_duration: 60
+    environment:
+      flutter: 3.44.8            # pinned to the workstation's version; bump both together
+      xcode: latest
+      cocoapods: default
+      groups:
+        - monticello-ios
+    # No `triggering:` block on purpose: builds start from the "Start new build"
+    # button only. An iOS build is wanted when someone intends to install it,
+    # not on every push to a branch that is mostly web-portal and Android work.
+    scripts:
+      - name: Authenticate CocoaPods against the Mapbox SDK registry
+        script: |
+          set -e
+          if [ -z "$MAPBOX_DOWNLOADS_TOKEN" ]; then
+            echo "MAPBOX_DOWNLOADS_TOKEN is not set."
+            echo "Add it to the 'monticello-ios' environment variable group:"
+            echo "  account.mapbox.com -> Tokens -> create a token with DOWNLOADS:READ (starts with sk.)"
+            exit 1
+          fi
+          printf 'machine api.mapbox.com\n  login mapbox\n  password %s\n' "$MAPBOX_DOWNLOADS_TOKEN" > "$HOME/.netrc"
+          chmod 600 "$HOME/.netrc"
+          echo "Wrote ~/.netrc for api.mapbox.com"
+
+      - name: Resolve Dart dependencies
+        script: |
+          set -e
+          flutter --version
+          flutter pub get
+
+      - name: Compile the iOS app without signing
+        script: |
+          set -e
+          if [ -z "$MAPBOX_ACCESS_TOKEN" ]; then
+            echo "WARNING: MAPBOX_ACCESS_TOKEN (public pk. token) is not set."
+            echo "The build will succeed and every map in the app will render empty."
+          fi
+          # This step also generates ios/Podfile (absent from the repo, as Flutter
+          # recreates it) and runs pod install, which is why ~/.netrc comes first.
+          flutter build ios \
+            --release \
+            --no-codesign \
+            --dart-define=MAPBOX_ACCESS_TOKEN="$MAPBOX_ACCESS_TOKEN"
+
+      - name: Wrap Runner.app into an unsigned .ipa
+        script: |
+          set -e
+          # `flutter build ipa` cannot export without a signing identity, so the
+          # archive is assembled by hand. An .ipa is a zip with one convention:
+          # the bundle sits in a top-level Payload/ directory. Sideloadly reads
+          # that, replaces the (absent) signature with its own, and installs.
+          cd build/ios/iphoneos
+          rm -rf Payload
+          mkdir Payload
+          cp -R Runner.app Payload/
+          VERSION=$(grep '^version:' "$CM_BUILD_DIR/pubspec.yaml" | awk '{print $2}' | cut -d'+' -f1)
+          zip -qry "$CM_BUILD_DIR/monticello-villas-$VERSION-unsigned.ipa" Payload
+          cd "$CM_BUILD_DIR"
+          ls -lh ./*.ipa
+    artifacts:
+      - '*.ipa'
+      - build/**/outputs/**/*.dSYM.zip  # symbols, if the build emits them
+      - flutter_drive.log
+    publishing:
+      # No App Store Connect, no TestFlight, no Google Play. The artifact is
+      # downloaded from the build page by hand; adding a publishing target here
+      # would be the one thing this route exists to avoid.
+      email:
+        recipients:
+          # Fill in the address that should hear about builds, or delete this
+          # whole `publishing:` block — the build page shows the result anyway.
+          - you@example.com
+        notify:
+          success: true
+          failure: true
