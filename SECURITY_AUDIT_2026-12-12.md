@@ -380,6 +380,17 @@ the config:
 - No production console logging of sensitive payloads exists in first-party
   code on either platform: the web drops it at build time, and the mobile side
   is now silenced in release (#4).
+- **Re-checked against production, not only against a local build** (added the
+  same day, after the portals were deployed from `79af2bd`). Fetching
+  `https://monticello-admin.vercel.app` and its served entry chunk:
+  `sourceMappingURL` **0**, a `.map` request answered **403** rather than 200,
+  and in 4.4 MB of served JavaScript **0** `sk.` tokens, **0** `PRIVATE KEY`,
+  **0** `service_account`, and the single expected public Firebase `AIza…`
+  key. The response headers carry `Content-Security-Policy-Report-Only`
+  (with the matching script hash), `Strict-Transport-Security`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy` and
+  `X-Frame-Options: DENY`. A local build proves what the config does; this
+  proves what the estate is actually served.
 - Incidental, and good news: the portals' CSP carries **no `unsafe-eval`**, and
   the Lottie login hero imports `LottieLight`, the build without the expression
   evaluator — so the `eval` the bundler warns about in `lottie-web` is not in
