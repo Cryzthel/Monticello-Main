@@ -78,6 +78,25 @@ At <https://account.mapbox.com/access-tokens/>:
 4. Confirm **Publishing → App Store Connect is off**. It is not configured in
    the yaml, so it is off; this is only worth a glance.
 
+> **The form has three stacked boxes and they are easy to confuse.** Name on
+> top, value in the middle, group below. Putting the name in both boxes saves
+> without complaint and Mapbox then answers 401 to a credential that was never
+> a credential — which reads exactly like a token missing a scope. Half the
+> builds it took to get this working died that way. A saved variable is
+> read-only, so a wrong value means deleting the row and adding it again.
+>
+> The build checks both tokens in its first seconds and prints what it found,
+> so a mistake costs a minute rather than a compile:
+>
+> ```
+> Token: 90 chars as supplied, 90 after trimming, prefix 'sk.'
+> Public token: 90 chars, prefix 'pk.'
+> Mapbox download probe: via ~/.netrc -> 200, via basic auth -> 200
+> ```
+>
+> Both tokens are 90 characters. A length of 22 or 19 is the variable's own
+> name; anything else is a truncated paste.
+
 A personal (not Team) Codemagic account gets 500 free macOS M2 minutes a month,
 reset on the 1st. A build of this project is roughly 15–25 minutes, so free
 minutes cover about twenty builds a month — which matters, because the 7-day
@@ -103,16 +122,42 @@ expiry below means a reinstall every week.
 1. Codemagic → the app → **Start new build**.
 2. Workflow: **iOS unsigned IPA (for Sideloadly)**. Branch:
    `web-portal-and-dispatch` (or whichever branch is being installed).
-3. **Start new build**, then wait 15–25 minutes.
+3. **Start new build**, then wait. A cold build runs about 17 minutes, nearly all of it in the compile step.
 4. Green build → **Artifacts** → download `monticello-villas-<version>-unsigned.ipa`.
 
 If it fails, the step name says where:
 
 | Failing step | Cause |
 | --- | --- |
-| Authenticate CocoaPods… | `MAPBOX_DOWNLOADS_TOKEN` missing from the group, or the group is not named `monticello-ios`. |
-| Compile the iOS app… with a `401` or "Unable to find a specification" near Mapbox | The `sk.` token lacks DOWNLOADS:READ, or was revoked. |
-| Compile the iOS app… with Dart errors | A real compile error; it would fail on Android too. |
+| Authenticate CocoaPods…, "is not set" | The variable is missing from the group, or the group is not named `monticello-ios`. |
+| Authenticate CocoaPods…, "the value is the variable's own NAME" | The name went into the value box. Delete the row and add it again. |
+| Authenticate CocoaPods…, probe returns 401 both ways | The token is genuinely wrong: no DOWNLOADS:READ scope, truncated, or revoked. |
+| Authenticate CocoaPods…, netrc 401 but basic auth 200 | The token is fine and the machine is not reading `~/.netrc`. A CI problem, not a Mapbox one. |
+| Compile the iOS app…, `Target Integrity` and a deployment target below 15.0 | A new pod arrived with an old minimum and `ios/Podfile`'s `post_install` did not catch it. |
+| Compile the iOS app…, 401 on `MapboxCoreMaps.xcframework` | Swift Package Manager got back in. See below. |
+| Compile the iOS app…, Dart errors | A real compile error; it would fail on Android too. |
+
+### Two things that are solved, and why they will look unsolved again
+
+Both were found the hard way and both are fixed in the repository, but each
+fails in a way that points somewhere else, so they are worth recognising.
+
+**Swift Package Manager cannot authenticate to Mapbox.** Flutter 3.44 enables
+SPM by default, and `xcodebuild`'s package resolution does not present the
+`~/.netrc` written at the start of the build. Every Mapbox binary target comes
+back `401` before a line of Dart is compiled, with a working token. The build
+runs `flutter config --no-enable-swift-package-manager` so CocoaPods does the
+fetching instead; CocoaPods does read `~/.netrc`. Flutter warns that disabling
+SPM will stop being allowed — when that day comes, the fix is to teach
+xcodebuild the credentials, not to turn SPM back on.
+
+**Xcode 27 refuses pods below iOS 15.** It reports this per pod as
+`Target Integrity`, which reads like a warning and buries the one real line,
+`Encountered error while building for device`. This project's tree contains
+pods declaring 9.0, 11.0, 12.0, 13.0 and 14.0. `ios/Podfile` exists purely to
+raise them all to 15.0 in `post_install` — the app's own minimum. If that file
+is ever deleted, Flutter will silently generate a replacement that does not do
+this, and the build will fail this way again.
 
 ### Install it
 
@@ -138,6 +183,12 @@ If it fails, the step name says where:
   work; only the OS-level banner does not arrive.
 - Signing in with a different Apple ID than the one used before replaces the
   install; the app's own login is unaffected either way.
+
+## Known good
+
+Build 6 on `web-portal-and-dispatch` produced
+`monticello-villas-1.2.8-unsigned.ipa`, 31.47 MB, on 2026-12-13: Mapbox auth 9s,
+Dart dependencies 1m 10s, compile 12m 58s, wrap 5s.
 
 ## Sources
 
