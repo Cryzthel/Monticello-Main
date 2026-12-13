@@ -430,6 +430,13 @@ export default function IncidentsTable({
                     <td className="px-4 py-3.5" onClick={(event) => event.stopPropagation()}>
                       <input
                         type="checkbox"
+                        // The header's select-all carries a name; these did
+                        // not, so a screen reader announced four identical
+                        // "checkbox, on" controls with nothing to tell them
+                        // apart. Named after the ticket, which is what the
+                        // adjacent column shows and what an operator reads
+                        // off the radio.
+                        aria-label={`Select ticket ${ticketId(incident.id)}`}
                         checked={selectedIds.has(incident.id)}
                         onChange={() => toggleRow(incident.id)}
                         className="h-3.5 w-3.5 rounded-lg border-slate-200 bg-base-800 accent-brand-500"
