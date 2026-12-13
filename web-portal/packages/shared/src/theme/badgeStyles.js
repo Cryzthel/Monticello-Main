@@ -1,4 +1,4 @@
-// The oblong badge's visual constants.
+// The status badge's visual constants.
 //
 // Lives in shared/theme (next to statusStyles.js / severityColors.js) rather
 // than inside StatusBadge.jsx for the reason spelled out there: a .jsx file
@@ -10,19 +10,29 @@
 // Semantic tone -> fill / label / hairline. Keys are meanings, not colours, so
 // a token change in styles/index.css propagates without touching callers.
 //
-// THE PASTEL CAPSULE (2026-09-22). A 50-step fill under 700-step ink in light,
-// a 14-18% wash under 300-step ink in dark: the `--color-pill-*` pairs, every
-// one measured above 4.5:1. The ring is the ink at 15%, just enough to hold
-// the pill's edge on a white card without reading as an outline.
+// ── NO CONTAINER AT ALL (2026-12-13, by request) ──────────────────────────
+// Only the INK is left. The fill and the hairline ring are gone, so a status
+// is a coloured word with a dot beside it, sitting directly on the row.
+//
+// It was a pastel capsule: a 50-step fill under 700-step ink in light, a
+// 14-18% wash under 300-step ink in dark, with the ink at 15% as a ring. That
+// box is what made a table of statuses read as a row of stickers.
+//
+// CONTRAST IS UNHARMED and in dark it improves: the `--color-pill-*-fg` inks
+// were measured past 4.5:1 against their own fill, and that fill was only a
+// 14-18% wash over the surface, so the ink now sits on a background slightly
+// FARTHER from it, not nearer. The tokens are unchanged; only the fill and
+// the ring were dropped, and the `--color-pill-*` fill tokens stay defined
+// because other surfaces still use them.
 export const BADGE_TONES = {
-  brand: 'bg-pill-success text-pill-success-fg ring-pill-success-fg/15',
-  success: 'bg-pill-success text-pill-success-fg ring-pill-success-fg/15',
-  warning: 'bg-pill-warning text-pill-warning-fg ring-pill-warning-fg/15',
-  danger: 'bg-pill-danger text-pill-danger-fg ring-pill-danger-fg/15',
-  info: 'bg-pill-info text-pill-info-fg ring-pill-info-fg/15',
-  high: 'bg-pill-high text-pill-high-fg ring-pill-high-fg/15',
-  violet: 'bg-pill-violet text-pill-violet-fg ring-pill-violet-fg/15',
-  neutral: 'bg-pill-neutral text-pill-neutral-fg ring-pill-neutral-fg/10',
+  brand: 'text-pill-success-fg',
+  success: 'text-pill-success-fg',
+  warning: 'text-pill-warning-fg',
+  danger: 'text-pill-danger-fg',
+  info: 'text-pill-info-fg',
+  high: 'text-pill-high-fg',
+  violet: 'text-pill-violet-fg',
+  neutral: 'text-pill-neutral-fg',
 }
 
 // Fixed heights rather than vertical padding: a 10px "Low" and a 12px
@@ -35,11 +45,10 @@ export const BADGE_TONES = {
 // for genuinely micro copy. (This read "for uppercase tracked labels like
 // .eyebrow" — both the casing rule and that class are retired; see the
 // tombstone in index.css.)
-// CAPSULE geometry: `rounded-full` on the pill itself (StatusBadge.jsx) plus
-// the horizontal padding below. A capsule's curve eats room at both ends, so
-// these carry MORE inline padding than a rectangular badge of the same height
-// would need — otherwise the first and last glyph sit in the curve and the
-// label reads as off-centre even though it is not.
+// NO geometry since 2026-12-13: the badge paints nothing, so there is no
+// radius and no inset. It went capsule -> 6px rectangle -> no container at
+// all over one afternoon, at the user's direction, each step removing more
+// of the box. What is left is ink, a dot and a row height.
 //
 // `md` is the reference's status capsule: `px-3` around a 12px medium label,
 // `py-1` expressed as a fixed 24px row so pills in one table column line up
@@ -60,10 +69,15 @@ export const BADGE_TONES = {
 // so one row showed two capsule heights side by side. 17 call sites were
 // promoted to `md` on 2026-09-23 to settle it. If you are adding a badge to
 // something with rows, it is `md`, which is the default — pass nothing.
+// No inline padding left to set: with no box there is nothing to inset the
+// label FROM, and a badge that still carried px-2.5 pushed its own text away
+// from the column edge its neighbours align to. The fixed HEIGHTS stay —
+// they are what keeps a column of statuses on one baseline whatever each
+// label's length, and they cost nothing when nothing is painted.
 export const BADGE_SIZES = {
-  sm: 'h-5 gap-1 px-2.5 text-small',
-  md: 'h-6 gap-1.5 px-3 text-small',
-  lg: 'h-7 gap-1.5 px-3.5 text-body',
+  sm: 'h-5 gap-1.5 text-small',
+  md: 'h-6 gap-1.5 text-small',
+  lg: 'h-7 gap-2 text-body',
 }
 
 /*

@@ -67,7 +67,16 @@ const FLOATED =
 const FLOATED_THEME =
   `-top-2.5 left-4 translate-y-0 bg-base-950 px-2 text-small font-medium ${FLOATED_TONE}`
 
-/** Resting: inside the field, vertically centred, on the text's left edge. */
+/**
+ * Resting: inside the field, vertically centred, on the text's left edge.
+ *
+ * `top-1/2` is half of the LABEL'S POSITIONING PARENT, so that parent must be
+ * the field well alone. It used to be the whole component — well plus the
+ * hint or error line under it — which dropped the resting label 11px on a
+ * field with a hint and 12px on one with an error, while a bare field looked
+ * right. The sign-in screens have neither, so nothing showed it until the
+ * Settings dialogs reused this field with hints under it (2026-12-13).
+ */
 const RESTING = 'top-1/2 left-6 -translate-y-1/2 px-0 text-body text-text-muted'
 
 /**
@@ -115,7 +124,11 @@ export default function FloatingField({
 }) {
   const themed = surface === 'theme'
   return (
-    <div className="group relative">
+    <div className="group">
+      {/* THE LABEL'S POSITIONING PARENT: the well and nothing else, so
+          `top-1/2` is the well's own middle. The hint and the error line sit
+          outside this box, where they cannot move the label. */}
+      <div className="relative">
       {/* Focus lands on the WELL, not the input, so the border, the ring and
           any trailing control light up as one control.
 
@@ -153,6 +166,7 @@ export default function FloatingField({
       >
         {label}
       </label>
+      </div>
 
       {/* Inside the field's own wrapper, indented to the text rather than the
           capsule's edge, so it reads as belonging to the control above it. */}
