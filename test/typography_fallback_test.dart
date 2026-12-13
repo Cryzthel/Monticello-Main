@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
+import 'package:monticello_villas_app/features/incidents/widgets/location_selector_panel.dart';
 
 /// Guards the app's typography: the face it renders in, the chain behind it,
 /// and the scale its sizes come from.
@@ -273,6 +274,44 @@ void main() {
             'decision, and the app has one scale for those:\n'
             '${offenders.join('\n')}',
       );
+    });
+
+    test('the report form\'s own style class reads from the scales', () {
+      // AddressFieldStyle is how a whole screen's inputs escaped both source
+      // guards: its sizes are NAMED CONSTANTS, so the call sites say
+      // `fontSize: AddressFieldStyle.textSize` and the greps that look for a
+      // bare number see nothing to complain about. It held radius 10 and a
+      // text size of 15.5 — a half point off the scale, across every field
+      // on the report form.
+      //
+      // Checked by value rather than by source, because that is the only
+      // thing a constant can be caught by. Any other class that collects
+      // sizes like this one belongs in this test too.
+      final sizes = <double>{
+        AppFontSize.micro,
+        AppFontSize.caption,
+        AppFontSize.footnote,
+        AppFontSize.body,
+        AppFontSize.callout,
+        AppFontSize.headline,
+        AppFontSize.title,
+        AppFontSize.display,
+        AppFontSize.hero,
+      };
+      expect(sizes, contains(AddressFieldStyle.textSize));
+      expect(sizes, contains(AddressFieldStyle.hintSize));
+      expect(sizes, contains(AddressFieldStyle.labelSize));
+
+      final radii = <double>{
+        AppRadius.xxs,
+        AppRadius.xs,
+        AppRadius.sm,
+        AppRadius.md,
+        AppRadius.lg,
+        AppRadius.xl,
+        AppRadius.pill,
+      };
+      expect(radii, contains(AddressFieldStyle.radius));
     });
 
     test('the scale is ascending, with no two steps closer than 2pt', () {

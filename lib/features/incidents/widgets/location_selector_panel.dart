@@ -21,8 +21,22 @@ import 'package:monticello_villas_app/features/property/services/recent_location
 class AddressFieldStyle {
   AddressFieldStyle._();
 
-  /// `rounded-lg`.
-  static const double radius = 10;
+  /// ── THESE WERE THE APP'S LAST PRIVATE SCALE ─────────────────────────
+  /// Every number below used to be typed here: radius 10, text 15.5, label
+  /// 14, border 1.5, height 48. Four of the five already matched a token by
+  /// coincidence; the other two did not, and because they are NAMED
+  /// constants rather than literals at the call site, both source guards
+  /// (font size and radius) walked straight past them. A whole screen's
+  /// worth of inputs was sized outside the system and nothing could see it.
+  ///
+  /// They now read from the scales. Only two values actually move, and both
+  /// move by less than they drifted: the corner from 10 to 12, and the typed
+  /// text from 15.5 to 15 — a HALF POINT, which is the clearest possible
+  /// example of why the scale exists, since nobody could see that difference
+  /// but every field on this screen was carrying it.
+  ///
+  /// `rounded-lg`, as AppRadius names it.
+  static const double radius = AppRadius.sm;
 
   /// `px-3`.
   static const double padX = 12;
@@ -30,16 +44,15 @@ class AddressFieldStyle {
   /// `py-2`.
   static const double padY = 9;
 
-  /// Single-line control height. 48 — the Login field's height — now that
-  /// the field's text is set larger (see the legibility note on
-  /// [LocationEntryCard]); 44 crowded a 15.5pt line.
-  static const double height = 48;
+  /// Single-line control height — the same one the auth fields use, rather
+  /// than a 48 that happened to agree with them.
+  static const double height = AuthTokens.controlHeight;
 
   /// Gap between a leading glyph and its text.
   static const double iconGap = 10;
 
-  /// The estate-wide stroke weight — see AppStroke.card.
-  static const double borderWidth = 1.5;
+  /// The estate-wide stroke weight.
+  static const double borderWidth = AppStroke.card;
 
   /// `border-slate-200` at rest.
   ///
@@ -52,18 +65,20 @@ class AddressFieldStyle {
   /// field on the report form — this one and the description — shares it.
   static const Color borderFocused = AuthTokens.focusBorder;
 
-  /// The typed text and the hint. One size for every field on the form, set
-  /// large enough to read at arm's length.
-  static const double textSize = 15.5;
-  static const double hintSize = 15;
+  /// The typed text and the hint. One size for every field on the form, and
+  /// the scale's reading step — the same one the legal documents are set in,
+  /// chosen for the same reason: this is text a resident reads and writes
+  /// carefully rather than glances at.
+  static const double textSize = AppFontSize.callout;
+  static const double hintSize = AppFontSize.callout;
 
-  /// The label above each box (2026-10-19: labels moved outside the field).
-  /// 14 — the size the floated label was held at for legibility — set
-  /// semi-bold so it reads as the question and the placeholder as the hint.
-  static const double labelSize = 14;
+  /// The label above each box (2026-10-19: labels moved outside the field),
+  /// set semi-bold so it reads as the question and the placeholder as the
+  /// hint. The scale's default step.
+  static const double labelSize = AppFontSize.body;
 
   /// Between the label and its box.
-  static const double labelGap = 8;
+  static const double labelGap = AppSpacing.sm;
 
   /// How much room a focused field asks for when it scrolls itself into view.
   ///

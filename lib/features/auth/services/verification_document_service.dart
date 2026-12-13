@@ -96,6 +96,9 @@ class VerificationDocumentService {
   /// account itself already exists at that point and is not rolled back.
   ///
   /// [onProgress] receives 0..1 as bytes go up, for the card's progress bar.
+  /// How long an ID upload may take before the resident is told it failed.
+  static const Duration _uploadTimeout = Duration(minutes: 2);
+
   static Future<String?> uploadId({
     required String uid,
     required File file,
@@ -120,8 +123,26 @@ class VerificationDocumentService {
           }
         }, onError: (_) {});
       }
-      await task;
-      return await ref.getDownloadURL();
+      // ── BOUNDED, AND CANCELLED WHEN THE BOUND IS HIT ────────────────────
+      // `await task` on its own is the signup flow's one unbounded wait. The
+      // caller holds `_loading` true across it, so a stalled upload is a
+      // spinner the resident cannot escape except by killing the app — and
+      // Storage's own retry budget is ten minutes, so "stalled" does not mean
+      // "fails quickly".
+      //
+      // Two minutes is generous for an ID photo and short enough that a
+      // resident on a bad connection is told so rather than left waiting. On
+      // timeout the task is cancelled, so the half-finished upload is not
+      // left running in the background against the next attempt, and null
+      // goes back to the caller — the same answer as any other failure, which
+      // it already handles by offering Retry.
+      try {
+        await task.timeout(_uploadTimeout);
+      } on TimeoutException {
+        await task.cancel();
+        return null;
+      }
+      return await ref.getDownloadURL().timeout(_uploadTimeout);
     } catch (_) {
       return null;
     } finally {

@@ -708,11 +708,31 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
 
   @override
   Widget build(BuildContext context) {
-    // `mapbox_maps_flutter` has no web implementation — its MapWidget is a
-    // native platform view that cannot be created in a browser. Rather than a
-    // dead grey rectangle under `flutter run -d chrome`, fall back to the
-    // raster-tile picker, which draws the SAME Mapbox styles server-side.
-    if (kIsWeb) {
+    // ── WHEN THE NATIVE MAP CANNOT DRAW, DRAW THE OTHER ONE ───────────────
+    //
+    // Two conditions, one remedy.
+    //
+    // WEB: `mapbox_maps_flutter` has no web implementation — its MapWidget is
+    // a native platform view that cannot be created in a browser, so under
+    // `flutter run -d chrome` this is a dead grey rectangle.
+    //
+    // NO TOKEN: the native SDK is handed its token once, at boot, from
+    // `MapConstants.mapboxAccessToken` — a `String.fromEnvironment`. Build or
+    // run without `--dart-define-from-file=dart_defines.json` and that is the
+    // EMPTY STRING, so `MapboxOptions.setAccessToken('')` succeeds, the map
+    // widget is created, and it renders nothing at all: no tiles, no error,
+    // no clue. The comment on `hasMapboxToken` promises a fallback to free
+    // basemaps, and that promise was only ever kept for the raster maps —
+    // this one had no fallback and simply went blank. It is the most likely
+    // reason for "the map does not appear", because it needs no bad state on
+    // the device, only a build command missing one flag.
+    //
+    // Both cases drop to the raster picker, which draws the same Mapbox
+    // styles server-side when a token exists and free OpenStreetMap tiles
+    // when it does not — so this surface always shows a map a resident can
+    // place a pin on. Snapping, the boundary and the warning banner are the
+    // raster picker's own, built on the same SubdivisionBoundary.
+    if (kIsWeb || !MapConstants.hasMapboxToken) {
       return SubdivisionMapPicker(
         selected: widget.selected,
         onChanged: widget.onChanged,

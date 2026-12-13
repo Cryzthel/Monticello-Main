@@ -352,7 +352,24 @@ class _SignUpScreenState extends State<SignUpScreen>
           'Add your HOA ID or proof of residency to finish registering.');
       return;
     }
-    if (_idError != null) return;
+    // ── THE BUTTON THAT DID NOTHING ───────────────────────────────────────
+    // This was `if (_idError != null) return;` — a bare return, no message,
+    // no state change, nothing. And `_idError` outlives the file that caused
+    // it: _pickId sets it when it REFUSES a file, deliberately keeping the
+    // good one already attached ("a refused file does not replace an accepted
+    // one"). So a resident who attached a valid ID, then tried a second file
+    // of the wrong type, was left holding a valid ID, a card showing an error
+    // about a file that is not attached, and a Complete Registration button
+    // that silently did nothing for the rest of the session. The only escape
+    // was removing the ID and adding it again, which nothing told them to do.
+    //
+    // The guard was right about one thing: do not upload while a refusal is
+    // on screen without acknowledging it. So acknowledge it. The attached
+    // file is the one that was ACCEPTED, the error describes a file that
+    // never replaced it, and clearing it here is simply saying so.
+    if (_idError != null) {
+      setState(() => _idError = null);
+    }
     if (!firebaseAppReady) {
       _toast('Firebase is not ready. Restart and try again.', isError: true);
       return;
@@ -370,10 +387,15 @@ class _SignUpScreenState extends State<SignUpScreen>
         await _finishSignUp(user: existing, fullName: fullName, email: email);
         return;
       }
-      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      // Bounded. Firebase Auth sets no client-side deadline of its own, so
+      // on a connection that accepts the socket and then stalls, this waits
+      // with the button spinning and no way back. A timeout throws into the
+      // catch below, which re-checks currentUser first — so if the account
+      // WAS created and only the reply was lost, registration carries on
+      // from there instead of trying to create it twice.
+      final cred = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password)
+          .timeout(const Duration(seconds: 45));
       _signupProgressCtrl.updatePercent(30);
       final user = cred.user ?? FirebaseAuth.instance.currentUser;
       if (user != null) {

@@ -501,22 +501,88 @@ class _NumberPickerSheet extends StatefulWidget {
   State<_NumberPickerSheet> createState() => _NumberPickerSheetState();
 }
 
+/// How the number grid in the picker sheet is sized.
+///
+/// Its own class so the rule can be checked without pumping a modal route:
+/// the thing worth testing is the arithmetic, and the arithmetic has two
+/// jobs that pull against each other — keep the numbers close enough to scan
+/// as a block, and keep every tile big enough to hit.
+class NumberPickerGridMetrics {
+  NumberPickerGridMetrics._();
+
+  /// What a tile should be about, across. Columns are chosen to land near it.
+  static const double tileTarget = 56;
+
+  /// What a tile may never go under, across. Below this a thumb starts
+  /// missing, and a resident picking Lot 112 from 1,444 taps a lot.
+  static const double tileMinWidth = 44;
+
+  static const int columnsMin = 5;
+  static const int columnsMax = 7;
+
+  /// Material's minimum target, and the axis a thumb is least accurate on
+  /// while the list is scrolling.
+  static const double tileHeight = 48;
+
+  static const double gap = 6;
+  static const double sideMargin = 20;
+
+  /// Columns that fit [width], each at least [tileMinWidth] across.
+  static int columnsFor(double width) {
+    final usable = width - sideMargin * 2;
+    if (usable <= 0) return columnsMin;
+    var n = ((usable + gap) / (tileTarget + gap)).round();
+    n = n.clamp(columnsMin, columnsMax);
+    // Narrow phones: drop columns until the tiles can actually be hit.
+    while (n > columnsMin && (usable - gap * (n - 1)) / n < tileMinWidth) {
+      n--;
+    }
+    return n;
+  }
+}
+
 class _NumberPickerSheetState extends State<_NumberPickerSheet> {
-  static const int _columns = 5;
-  static const double _tileHeight = 48;
-  static const double _gap = 8;
+  // ── THE GRID WAS FIVE COLUMNS, FIXED, AND TOO AIRY ──────────────────────
+  // Five columns with 8pt gaps inside 20pt margins makes each tile about
+  // 64 x 48 on a 390pt phone. A tile that size holding "7" is mostly empty
+  // space, and the whole sheet reads as a sparse scatter of numbers rather
+  // than a block of them — which is the opposite of what it is for, since
+  // the resident is scanning for one value among dozens and the eye does
+  // that best when the targets are close together.
+  //
+  // So the columns are computed from the width instead of fixed, each tile
+  // kept near [_tileTarget] wide: 6 columns on a 390pt phone (~53pt), 7 on a
+  // 430pt one, and still 5 on a 320pt one, where 6 would push the tiles under
+  // the 44pt that can be hit reliably. The gap comes down to 6 with them, so
+  // the numbers group rather than float.
+  //
+  // Height stays 48: that is Material's minimum target and the axis a thumb
+  // is least accurate on when scrolling.
+  static const double _tileHeight = NumberPickerGridMetrics.tileHeight;
+  static const double _gap = NumberPickerGridMetrics.gap;
+  static const double _sideMargin = NumberPickerGridMetrics.sideMargin;
+
+  /// Set once the sheet knows how wide it is, before the first paint.
+  int _columns = NumberPickerGridMetrics.columnsMin;
 
   /// Past this many options the sheet offers a "jump to" field. Blocks never
   /// reach it (Phase 2 has twenty); most lot lists do.
   static const int _searchThreshold = 30;
 
   final _searchCtrl = TextEditingController();
-  late final ScrollController _scroll;
+  ScrollController? _scroll;
   String _query = '';
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Here rather than initState, because the column count depends on the
+    // width and MediaQuery is not available that early — and the initial
+    // scroll offset is measured in ROWS, so it cannot be computed until the
+    // columns are known. Guarded, since this runs again on a metrics change.
+    if (_scroll != null) return;
+    _columns =
+        NumberPickerGridMetrics.columnsFor(MediaQuery.of(context).size.width);
     // Opens with the current choice in view rather than at Lot 1, so
     // changing Lot 87 to 88 is one tap, not a scroll.
     final index = widget.selected == null
@@ -531,7 +597,7 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
   @override
   void dispose() {
     _searchCtrl.dispose();
-    _scroll.dispose();
+    _scroll?.dispose();
     super.dispose();
   }
 
@@ -648,12 +714,13 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
                       )
                     : GridView.builder(
                         controller: _scroll,
-                        padding: EdgeInsets.fromLTRB(
-                            20, 0, 20, 20 + media.padding.bottom),
+                        padding: EdgeInsets.fromLTRB(_sideMargin, 0,
+                            _sideMargin, 20 + media.padding.bottom),
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
+                        // Not const: the column count is measured, not fixed.
                         gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
+                            SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: _columns,
                           mainAxisSpacing: _gap,
                           crossAxisSpacing: _gap,

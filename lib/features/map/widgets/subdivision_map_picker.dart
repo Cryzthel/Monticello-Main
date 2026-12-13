@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -38,17 +39,63 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
   bool _showWarning = false;
   bool _satellite = false;
 
+  /// Held so a second out-of-bounds gesture restarts the banner's seconds
+  /// rather than letting the first one's timer close it early.
+  Timer? _warningTimer;
+
   void _handleTap(TapPosition tapPosition, LatLng latlng) {
+    // -- A TAP OUTSIDE SNAPS; IT USED TO BE REFUSED ------------------------
+    //
+    // This returned without committing anything: the resident tapped, a
+    // banner said "outside boundary", and the pin stayed where it was. The
+    // DRAG path below (onPositionChanged) has always clamped instead, so the
+    // same gesture meant two different things depending on whether the finger
+    // moved -- and the native picker settled this argument a while ago, in
+    // its own words: refusing "left the pin visibly outside the estate while
+    // the form quietly held the last valid coordinate".
+    //
+    // Snapping to the NEAREST point inside keeps what the resident meant. A
+    // tap just past the fence means "there, at the edge" -- the gate, the
+    // road frontage -- and the nearest perimeter point is that, where the old
+    // pin is not.
+    //
+    // It matters more than it did: this picker is no longer only the web and
+    // dev fallback, it is what every build without a Mapbox token now shows
+    // on the report screen (see IncidentMapPicker.build).
     if (!MapConstants.containsInSubdivision(latlng)) {
-      setState(() => _showWarning = true);
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) setState(() => _showWarning = false);
-      });
+      final snapped = MapConstants.clampToSubdivision(latlng);
+      _flashOutOfBounds();
+      // The box clamp behind clampToSubdivision can itself land outside a
+      // concave ring before the GeoJSON loads; then there is no better
+      // coordinate than the one already held, so nothing is committed.
+      if (!MapConstants.containsInSubdivision(snapped)) return;
+      HapticFeedback.heavyImpact();
+      _controller.move(snapped, _controller.camera.zoom);
+      widget.onChanged(snapped);
       return;
     }
     HapticFeedback.selectionClick();
     widget.onChanged(latlng);
     setState(() => _showWarning = false);
+  }
+
+  @override
+  void dispose() {
+    // The timer outlived the widget: its callback is `mounted`-guarded so it
+    // never threw, but a four-second timer per out-of-bounds gesture was
+    // being left to run after the sheet closed. This State had no dispose at
+    // all, which is why there was nowhere obvious to notice that.
+    _warningTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _flashOutOfBounds() {
+    setState(() => _showWarning = true);
+    _warningTimer?.cancel();
+    _warningTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _showWarning = false);
+    });
   }
 
   @override
@@ -95,6 +142,11 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                   if (center == null) return;
                   if (MapConstants.containsInSubdivision(center)) return;
                   final clamped = MapConstants.clampToSubdivision(center);
+                  // Say why the camera just moved. The drag path clamped
+                  // silently, so the map appeared to fight the finger for no
+                  // stated reason, while the tap path raised a banner and did
+                  // nothing. Both now do the same thing and say so.
+                  _flashOutOfBounds();
                   _controller.move(
                     clamped,
                     position.zoom ?? MapConstants.defaultZoom,
@@ -296,7 +348,8 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Outside boundary — pins restricted to Monticello Villas',
+                              'Outside boundary — pin moved to the nearest '
+                              'point inside Monticello Villas',
                               style: sfPro(
                                 fontSize: AppFontSize.micro,
                                 fontWeight: FontWeight.w600,

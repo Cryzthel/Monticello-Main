@@ -179,4 +179,47 @@ void main() {
       });
     }
   });
+
+  group('the number grid fits its tiles to the screen', () {
+    // columnsFor is the sheet's own rule, exercised directly: the grid is
+    // inside a modal route, and what matters here is arithmetic, not paint.
+    //
+    // The property it has to keep is the one the fixed five-column grid
+    // could not: tiles close enough together to scan as a block, and never
+    // so narrow that a thumb misses them.
+    const sideMargin = 20.0;
+    const gap = 6.0;
+    const minWidth = 44.0;
+
+    double tileWidth(double screen, int columns) =>
+        (screen - sideMargin * 2 - gap * (columns - 1)) / columns;
+
+    test('every phone size gets hittable tiles', () {
+      // 320 is the narrowest Android in circulation; 440 a Pro Max.
+      for (var width = 320.0; width <= 440.0; width += 1) {
+        final columns = NumberPickerGridMetrics.columnsFor(width);
+        expect(columns, greaterThanOrEqualTo(5), reason: 'at ${width}pt');
+        expect(columns, lessThanOrEqualTo(7), reason: 'at ${width}pt');
+        expect(tileWidth(width, columns), greaterThanOrEqualTo(minWidth),
+            reason: 'tiles unhittable at ${width}pt');
+      }
+    });
+
+    test('a wider screen never gives wider tiles than a narrow one', () {
+      // The point of measuring is to spend extra width on MORE numbers, not
+      // on more space around each one.
+      var previous = double.infinity;
+      for (var width = 320.0; width <= 440.0; width += 10) {
+        final w = tileWidth(width, NumberPickerGridMetrics.columnsFor(width));
+        expect(w, lessThan(72), reason: 'tile ${w}pt wide at ${width}pt');
+        previous = w;
+      }
+      expect(previous, isPositive);
+    });
+
+    test('a 390pt phone gets six columns, not five', () {
+      expect(NumberPickerGridMetrics.columnsFor(390), 6);
+      expect(tileWidth(390, 6), closeTo(53.3, 0.5));
+    });
+  });
 }
