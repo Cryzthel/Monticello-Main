@@ -482,7 +482,7 @@ class StatCard extends StatelessWidget {
                 height: 28,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
                 ),
                 child: Icon(icon, size: 16, color: accent),
               ),
@@ -546,7 +546,7 @@ class InfoTile extends StatelessWidget {
             height: 44,
             decoration: BoxDecoration(
               color: iconColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Icon(icon, color: iconColor, size: AppIconSize.md - 2),
           ),

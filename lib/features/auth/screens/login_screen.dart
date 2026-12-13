@@ -200,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
         // #047857 is the brand changing shade on the way to confirming
         // that something worked.
         backgroundColor: isError ? AppColors.danger : AuthTokens.brand,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         content: Row(
           children: [
             Icon(

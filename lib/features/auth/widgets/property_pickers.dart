@@ -342,7 +342,7 @@ class _SegmentState extends State<_Segment> {
     final Color fill = _pressed
         ? const Color(0xFFF1F5F9)
         : awaiting
-            ? AuthTokens.brand.withValues(alpha: 0.05)
+            ? AuthTokens.brand.withValues(alpha: 0.07)
             : const Color(0x00000000);
 
     final Color labelColor = !widget.available
@@ -371,6 +371,28 @@ class _SegmentState extends State<_Segment> {
           duration: AuthTokens.transition,
           curve: Curves.easeOut,
           color: fill,
+          // ── THE ACTIVE EDGE ──────────────────────────────────────────
+          // The segment waiting for an answer carries a 2pt brand rule on
+          // its bottom edge. The 7% wash alone was too quiet to do this
+          // job: over a white panel it composites to about #F2F8F6, a
+          // difference of roughly 3% luminance, which is visible when you
+          // are told to look for it and invisible when you are filling in
+          // a form. The rule is a solid brand line, so "this one next"
+          // survives a glance, a bright room and a cheap screen.
+          //
+          // It sits INSIDE the panel on one segment's edge, so the
+          // panel's own outline is untouched: the group is still one
+          // object with one border, with a marker on the part of it that
+          // is live. (The same decision is made the same way on the
+          // resident-type rows, where the live edge is the leading one
+          // because those rows stack.)
+          foregroundDecoration: awaiting
+              ? const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AuthTokens.brand, width: 2),
+                  ),
+                )
+              : null,
           padding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: _Segment.verticalPadding,
@@ -401,7 +423,15 @@ class _SegmentState extends State<_Segment> {
                 height: _Segment.valueBox,
                 child: Row(
                   children: [
-                    Flexible(
+                    // The value takes the room and the caret is PINNED to the
+                    // segment's trailing edge, rather than following the end
+                    // of the value. Three carets at three different distances
+                    // from the left — because "3", "12" and "111" are three
+                    // different widths — were the one thing still making the
+                    // panel look assembled rather than drawn. Pinned, they
+                    // form a column, and each segment reads as the dropdown
+                    // trigger it is: name, answer, caret.
+                    Expanded(
                       child: Text(
                         widget.value ?? _Segment.emptyMark,
                         maxLines: 1,
@@ -417,15 +447,13 @@ class _SegmentState extends State<_Segment> {
                         ),
                       ),
                     ),
-                    if (widget.available) ...[
-                      const SizedBox(width: 4),
+                    if (widget.available)
                       Icon(
                         AppIcons.chevronDown,
                         size: 12,
                         color:
                             awaiting ? AuthTokens.brand : AppColors.textMuted,
                       ),
-                    ],
                   ],
                 ),
               ),

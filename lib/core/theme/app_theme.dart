@@ -4,7 +4,6 @@
 // importing material alone leaves it undefined.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Fonts that are guaranteed to be present on the device.
 ///
@@ -169,25 +168,41 @@ TextStyle sfPro({
       );
 }
 
-/// The DISPLAY face — Plus Jakarta Sans — for the single largest heading on a
+/// The monospace family — **Geist Mono**, bundled. One call site: the
+/// coordinate readout on the geofenced map card.
+const String kMonoFontFamily = 'Geist Mono';
+
+/// The display family — **Space Grotesk**, bundled.
+const String kDisplayFontFamily = 'Space Grotesk';
+
+/// The DISPLAY face — Space Grotesk — for the single largest heading on a
 /// screen, and nothing else.
 ///
 /// Mirrors the portals' `--font-display` token exactly, including its scope:
-/// over there this face is used by exactly one element, the sign-in heading,
-/// and the token's own documentation is emphatic that "anything that reaches
-/// for it on a screen full of 14px text is using the wrong token". The same
-/// restraint applies here. Mobile's one qualifying element is the
-/// "Welcome back" / "Create your account" heading on the auth screens.
+/// over there this face sets the h1/h2/h3 steps and nothing smaller, and the
+/// token's own documentation is emphatic that "anything that reaches for it
+/// on a screen full of 14px text is using the wrong token". The same
+/// restraint applies here — four call sites, all of them a screen's single
+/// largest heading.
+///
+/// ── IT WAS PLUS JAKARTA SANS, FETCHED ─────────────────────────────────────
+/// Two changes in one. The face is now the one the portals actually set, so
+/// "match the web" is true of the headings as well as the body; and it is
+/// BUNDLED, so this is no longer the last text in the app whose typeface
+/// arrived over the network after first paint.
 ///
 /// The reason a second face earns its place at all: a text face is drawn to
-/// stay even at 11-16px, which is exactly what makes it unremarkable at 24px
-/// and up. Plus Jakarta Sans has a taller x-height, rounder bowls and a real
-/// ExtraBold, so a heading reads as a chosen typeface rather than as the body
-/// font enlarged — while staying close enough in width and colour to sit
-/// beside it without looking like a mistake.
+/// stay out of the way at 11-16px, which is exactly what makes it
+/// unremarkable at 24px and up. Space Grotesk is a wide-set grotesque with
+/// flat terminals and a distinctly squared g and a — it reads as a chosen
+/// typeface at heading size, and it is deliberately NOT what the body is set
+/// in, which is the entire job of a display face.
 ///
-/// Same fallback discipline as [sfPro]: an unfetched webfont degrades to the
-/// platform UI font instead of rendering nothing.
+/// Three static weights ship (400/500/700). A caller asking for w800 gets
+/// Bold: Flutter snaps to the nearest declared weight rather than
+/// synthesising one.
+///
+/// Same fallback discipline as [sfPro].
 TextStyle displayFont({
   double? fontSize,
   FontWeight? fontWeight,
@@ -195,26 +210,15 @@ TextStyle displayFont({
   double? letterSpacing,
   double? height,
 }) {
-  final base = TextStyle(
+  return TextStyle(
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,
     letterSpacing: letterSpacing,
     height: height,
+    fontFamily: kDisplayFontFamily,
     fontFamilyFallback: kFontFallbacks,
   );
-
-  try {
-    return GoogleFonts.plusJakartaSans(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
-      letterSpacing: letterSpacing,
-      height: height,
-    ).copyWith(fontFamilyFallback: kFontFallbacks);
-  } catch (_) {
-    return base;
-  }
 }
 
 TextStyle _sf({

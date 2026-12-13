@@ -77,7 +77,7 @@ class _OverflowMenu extends StatelessWidget {
       color: AppColors.backgroundElevated,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         side: const BorderSide(
             color: AppColors.borderNeutral, width: AppStroke.hairline),
       ),

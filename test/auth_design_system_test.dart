@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/brand/brand_mark.dart';
@@ -71,8 +70,11 @@ Widget _host(Widget child, {GlobalKey<FormState>? formKey}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // Every `sfPro()` in the tree would otherwise reach fonts.gstatic.com.
-  GoogleFonts.config.allowRuntimeFetching = false;
+  // `GoogleFonts.config.allowRuntimeFetching = false` stood here, because
+  // every `sfPro()` in the tree would otherwise reach fonts.gstatic.com.
+  // Nothing in the app fetches a typeface any more — all three families are
+  // bundled and google_fonts is off the dependency list — so there is no
+  // longer a switch to turn off.
 
   group('AuthField geometry', () {
     testWidgets('is a capsule at the portals\' control height', (tester) async {

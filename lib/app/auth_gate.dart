@@ -421,7 +421,7 @@ class _StartupMessage extends StatelessWidget {
                 height: 84,
                 decoration: BoxDecoration(
                   color: AppColors.accentPrimary,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
                 ),
                 child: const Icon(
                   Icons.warning_amber_rounded,

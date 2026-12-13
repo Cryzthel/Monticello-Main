@@ -218,4 +218,79 @@ void main() {
       }
     });
   });
+
+  group('the radius scale is the only source of structural corners', () {
+    // Same guard, same reasoning, applied to corners.
+    //
+    // 29 raw `BorderRadius.circular(n)` calls were found across 16 files, at
+    // 10, 12, 8, 24 and 999 — every one of them a value AppRadius already
+    // names, and 10 the most-used corner in the app despite not being in the
+    // scale at all. Snackbars were the worst of it: nine of them at 10 and one
+    // at AppRadius.sm, which is 12, so the same floating bar had two corners
+    // depending on which screen raised it.
+    //
+    // Below 8 a radius stops being a style choice and becomes geometry: half
+    // the height of a 2pt progress bar, the corner of a 4pt dot. Those stay
+    // literal, because naming them would imply they could be changed
+    // together, and they cannot.
+    //
+    // The exemptions are the three places a corner is DERIVED from the one
+    // outside it — an inner clip inset by a pt or two from its parent's
+    // radius, which has to follow that parent rather than the scale.
+    const derived = <String, Set<String>>{
+      'lib/features/auth/widgets/verification_lock.dart': {'9'},
+      'lib/features/map/widgets/geofenced_map_card.dart': {'11'},
+      'lib/features/media/widgets/media_viewer.dart': {'11'},
+      'lib/features/incidents/screens/report_incident_screen.dart': {'13'},
+    };
+
+    test('no structural radius is a bare number in lib/', () {
+      final offenders = <String>[];
+      final pattern = RegExp(r'BorderRadius\.circular\((\d+(?:\.\d+)?)\)');
+
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final rel = entity.path.replaceAll(r'\', '/');
+        final exempt = derived[rel] ?? const <String>{};
+        final lines = entity.readAsLinesSync();
+
+        for (var i = 0; i < lines.length; i++) {
+          for (final m in pattern.allMatches(lines[i])) {
+            final raw = m.group(1)!;
+            final value = double.parse(raw);
+            // Geometry, not style.
+            if (value < 8) continue;
+            if (exempt.contains(raw)) continue;
+            offenders.add('$rel:${i + 1}  radius $raw');
+          }
+        }
+      }
+
+      expect(
+        offenders,
+        isEmpty,
+        reason: 'Use an AppRadius step. A corner at or above 8pt is a style '
+            'decision, and the app has one scale for those:\n'
+            '${offenders.join('\n')}',
+      );
+    });
+
+    test('the scale is ascending, with no two steps closer than 2pt', () {
+      const steps = <double>[
+        AppRadius.xxs,
+        AppRadius.xs,
+        AppRadius.sm,
+        AppRadius.md,
+        AppRadius.lg,
+        AppRadius.xl,
+      ];
+      for (var i = 1; i < steps.length; i++) {
+        expect(steps[i] - steps[i - 1], greaterThanOrEqualTo(2),
+            reason: 'two corners a point apart are the same corner');
+      }
+      // The pill is not a step; it is a promise that the radius exceeds any
+      // height it will meet.
+      expect(AppRadius.pill, greaterThan(steps.last * 10));
+    });
+  });
 }

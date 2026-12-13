@@ -168,7 +168,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(AppRadius.sm)),
             ),
             child: Text('Delete',
                 style: _t(

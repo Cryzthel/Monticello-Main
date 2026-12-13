@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/core/widgets/dismiss_keyboard_on_tap.dart';
@@ -29,7 +28,7 @@ Widget _host(Widget child) => MaterialApp(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  GoogleFonts.config.allowRuntimeFetching = false;
+  // No font-fetching to disable: every family the app sets is bundled.
 
   group('VerificationIdRules', () {
     test('accepts photos and PDFs', () {
@@ -530,15 +529,54 @@ void main() {
       expect(find.text('2'), findsOneWidget);
 
       // ONE outline around all three, which is the whole redesign.
-      final bordered = tester
+      //
+      // Counted as borders that ENCLOSE — `isUniform`, all four sides the
+      // same. The segment waiting for an answer carries a border too now, but
+      // a one-sided one (the active edge), and a one-sided border is not an
+      // outline: it is a marker drawn on the single panel this is checking
+      // for. The next test holds the edge itself honest.
+      final outlines = tester
           .widgetList<DecoratedBox>(find.descendant(
               of: find.byType(PropertySelectorGroup),
               matching: find.byType(DecoratedBox)))
           .map((w) => w.decoration)
           .whereType<BoxDecoration>()
-          .where((d) => d.border != null)
+          .where((d) => d.border?.isUniform == true)
           .toList();
-      expect(bordered, hasLength(1));
+      expect(outlines, hasLength(1));
+    });
+
+    testWidgets('the segment to fill next is the one with the active edge',
+        (tester) async {
+      List<Border> edgesIn(String label) => tester
+          .widgetList<DecoratedBox>(find.descendant(
+              of: find.ancestor(
+                  of: find.text(label),
+                  matching: find.byType(PropertyNumberField)),
+              matching: find.byType(DecoratedBox)))
+          .map((w) => w.decoration)
+          .whereType<BoxDecoration>()
+          .map((d) => d.border)
+          .whereType<Border>()
+          // One-sided only: the enclosing panel border is not ours.
+          .where((b) => !b.isUniform)
+          .toList();
+
+      // Phase answered, so Block is the one being asked for.
+      await tester.pumpWidget(group(phase: '2'));
+      await tester.pumpAndSettle();
+      expect(edgesIn('BLOCK'), hasLength(1));
+      expect(edgesIn('BLOCK').single.bottom.color, AuthTokens.brand);
+      expect(edgesIn('PHASE'), isEmpty);
+      expect(edgesIn('LOT'), isEmpty);
+
+      // Nothing is marked once the address is complete: the control has
+      // stopped asking for anything.
+      await tester.pumpWidget(group(phase: '2', block: '5', lot: '12'));
+      await tester.pumpAndSettle();
+      for (final name in ['PHASE', 'BLOCK', 'LOT']) {
+        expect(edgesIn(name), isEmpty, reason: name);
+      }
     });
 
     testWidgets('each segment names itself, once, whether or not it is filled',

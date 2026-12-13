@@ -756,74 +756,42 @@ class _HomeTabState extends State<_HomeTab> {
   }
 }
 
-// Pill ink, one step darker than the semantic tokens they correspond to.
-//
-// The pill sets at 12px semibold on a solid white fill, so its label needs the
-// full 4.5:1. The app's own accents do not clear that on white at this size —
-// AppColors.success (#16A34A) is 3.30:1 and AppColors.warning (#F59E0B) is
-// 2.15:1 — so each drops one step. Same family, same meaning, legible.
-const Color _pillVerifiedInk = Color(0xFF166534); // green-800, 7.1:1
-const Color _pillPendingInk = Color(0xFF92400E); // amber-800, 6.7:1
-const Color _pillRejectedInk = Color(0xFF9F1239); // rose-800, 7.4:1
-
-/// The `Verified` / `Unverified` badge, inline with the address.
+/// The verification mark beside the resident's name in the dashboard header.
 ///
-/// ── WHY IT IS A SOLID WHITE PILL, NOT `bg-white/20` ───────────────────────
-/// The spec asks for a glass chip — `bg-white/20 text-white border-white/30`.
-/// That cannot be made legible on this header, and not for want of tuning:
-/// white text on white-at-20%-over-green composites to 3.49:1, and pushing the
-/// fill to 30% makes it WORSE (2.94:1), because every step of opacity moves the
-/// background toward the text colour. A translucent-white pill and white text
-/// are fighting for the same end of the scale.
+/// ── WHAT IT REPLACED ──────────────────────────────────────────────────────
+/// A white pill reading "Verified" or "Unverified", with an icon and a
+/// status-coloured ink. Three of those inks and the pill itself were deleted
+/// with it; the long note they carried was about making white-on-translucent
+/// legible, a problem that only existed because the badge had a label.
 ///
-/// A solid white fill with the status colour as ink inverts the problem and
-/// lands at 7:1. It also delivers what the spec actually asked for in words —
-/// "crisp, compact", "high-contrast pill badge" — which the glass version did
-/// not. Geometry, padding, border and the icon+label pairing are unchanged.
+/// ── WHY A SEAL AND NOT A TICK IN A CIRCLE ─────────────────────────────────
+/// `sealCheck` fill is the scalloped rosette with the check knocked OUT of
+/// it, so on this header it paints as a white mark with the header's own
+/// green showing through the tick. That is the shape every platform's
+/// verification badge converged on, and it is legible at 16pt in a way a
+/// stroked check is not: the silhouette does the work, so it survives being
+/// small, being on a photograph, and being glanced at.
 ///
-/// If the glass look is wanted regardless, it is a two-line change here; it
-/// just should not ship as an accessibility claim.
-class _VerifiedPill extends StatelessWidget {
-  const _VerifiedPill({
-    required this.label,
-    required this.icon,
-    required this.ink,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color ink;
+/// Sized against the name it follows (~20pt) at 16 — large enough to read as
+/// a badge rather than as punctuation, small enough that it is clearly the
+/// name's mark and not a second element on the line. White, not a tint: the
+/// header is solid brand green, and a green-on-green seal is the one
+/// combination that loses the knocked-out tick.
+class _VerifiedSeal extends StatelessWidget {
+  const _VerifiedSeal();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      // `px-2.5 py-0.5`
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
+    return const Tooltip(
+      message: 'HOA verified',
+      child: Icon(
+        PhosphorIconsFill.sealCheck,
+        size: 16,
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        // `border border-white/30` reads as nothing against a white fill, so
-        // the hairline is a faint tint of the ink instead — it defines the
-        // pill's edge where it meets the green.
-        border: Border.all(color: ink.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // `gap-1`
-          Icon(icon, size: 11, color: ink),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: sfPro(
-              fontSize: AppFontSize.micro,
-              fontWeight: FontWeight.w700,
-              color: ink,
-              letterSpacing: 0.1,
-              height: 1.1,
-            ),
-          ),
-        ],
+        // The badge is the only thing saying this, so it has to say it to a
+        // screen reader too — it reads out after the name, exactly as it is
+        // seen.
+        semanticLabel: 'HOA verified',
       ),
     );
   }
@@ -1117,35 +1085,29 @@ class _HeaderIdentity extends StatelessWidget {
                 if (!snap.hasData) return const SizedBox.shrink();
 
                 final status = snap.data;
-                final verified = status == ResidentStatus.verified;
-                final rejected = status == ResidentStatus.rejected;
-                // Verified: the checkmark alone beside the name, no word and
-                // no pill (2026-10-29, by request) — the way a verified
-                // account reads on any social app.
-                if (verified) {
-                  return const Tooltip(
-                    message: 'HOA verified',
-                    // 13pt against the name's ~20pt type: a mark beside it,
-                    // not a second headline.
-                    child: Icon(
-                      PhosphorIconsFill.sealCheck,
-                      size: 13,
-                      color: Colors.white,
-                      semanticLabel: 'HOA verified',
-                    ),
-                  );
+                // ── A MARK, OR NOTHING ────────────────────────────────
+                // Verified gets the seal beside the name and no word.
+                // Everyone else gets NOTHING here (2026-12-13, by request):
+                // the "Unverified" pill that used to sit in this slot is
+                // gone.
+                //
+                // Removing it is a real improvement rather than a tidy-up.
+                // That pill told a resident, in the most prominent furniture
+                // on their own dashboard, what they are NOT — every time they
+                // opened the app, for however many days the HOA office took
+                // to process them, and with no action attached to it. The
+                // state it reported is not lost: the Account tab still shows
+                // "Pending verification" where a resident goes to look, and
+                // anything actually gated behind verification says so at the
+                // point of use (see verification_lock.dart).
+                //
+                // A badge that appears only when earned is also how a
+                // verification mark is read everywhere else: its ABSENCE is
+                // the unverified state, and it needs no label.
+                if (status != ResidentStatus.verified) {
+                  return const SizedBox.shrink();
                 }
-                // Pending and rejected both read "Unverified", with colour
-                // carrying the difference — see the note this replaced.
-                return _VerifiedPill(
-                  label: verified ? 'Verified' : 'Unverified',
-                  icon: verified
-                      ? PhosphorIconsFill.sealCheck
-                      : PhosphorIconsFill.clock,
-                  ink: verified
-                      ? _pillVerifiedInk
-                      : (rejected ? _pillRejectedInk : _pillPendingInk),
-                );
+                return const _VerifiedSeal();
               },
             ),
           ],

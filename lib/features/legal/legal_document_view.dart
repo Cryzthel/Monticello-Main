@@ -25,6 +25,21 @@ import 'package:monticello_villas_app/features/legal/legal_content.dart';
 /// separates the same clauses using the thing the eye reads anyway, and the
 /// full measure goes back to the text.
 ///
+/// ── IT DOES NOT NAME ITSELF, AND IT DOES NOT DATE ITSELF ─────────────────
+/// The body drew the document's title and a "Last Updated: September 2, 2026"
+/// line above the first clause. Both are gone (2026-12-13, by request), and
+/// in both of the two places this is hosted something directly above had
+/// already said it: the Settings reader puts the title in its own header bar,
+/// and the sign-up sheet is headed "Terms & Privacy Policy". So a resident
+/// opening the Terms read the words "Terms and Conditions" twice, eighty
+/// pixels apart, before reaching a single clause.
+///
+/// The date was the quieter waste. It is metadata about the document, aimed
+/// at someone comparing versions; a resident mid-registration is not that
+/// person, and it sat between them and the terms they had to scroll to the
+/// end of. `lastUpdated` stays in the model as the record of which text this
+/// is — it is simply not printed on the way in.
+///
 /// Not scrollable by itself, so the Settings reader and the sign-up sheet
 /// (which needs its own scroll controller for the read-to-the-end gate) can
 /// both host it.
@@ -32,13 +47,9 @@ class LegalDocumentBody extends StatelessWidget {
   const LegalDocumentBody({
     super.key,
     required this.document,
-    this.showTitle = true,
   });
 
   final LegalDocument document;
-
-  /// The Settings reader already names the document in its header bar.
-  final bool showTitle;
 
   /// 15 / 1.65. The app's one piece of long-form reading, so it takes the
   /// scale's reading step rather than its default: [AppFontSize.body] is right
@@ -67,32 +78,11 @@ class LegalDocumentBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final doc = document;
+    // Straight into clause 1. There is no title here and no "Last Updated"
+    // line: see the note on the class.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (showTitle) ...[
-          Text(
-            doc.title,
-            style: sfPro(
-              fontSize: AppFontSize.title,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-        ],
-        if (doc.lastUpdated != null)
-          Text(
-            'Last Updated: ${doc.lastUpdated}',
-            style: sfPro(
-              fontSize: AppFontSize.footnote,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
-            ),
-          ),
-        if (showTitle || doc.lastUpdated != null)
-          const SizedBox(height: _sectionGap),
         for (var i = 0; i < doc.sections.length; i++) ...[
           if (i > 0) const SizedBox(height: _sectionGap),
           _Section(section: doc.sections[i], bodyStyle: _bodyStyle),
@@ -273,7 +263,7 @@ class LegalDocumentScreen extends StatelessWidget {
                 // stays comfortable to read.
                 padding: EdgeInsets.fromLTRB(
                     20, 20, 20, MediaQuery.paddingOf(context).bottom + 48),
-                child: LegalDocumentBody(document: document, showTitle: false),
+                child: LegalDocumentBody(document: document),
               ),
             ),
           ],

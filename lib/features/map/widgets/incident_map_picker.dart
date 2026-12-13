@@ -1148,7 +1148,7 @@ class _CentrePinState extends State<_CentrePin>
                     height: 4 - 1.5 * t,
                     decoration: BoxDecoration(
                       color: Colors.black,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
                     ),
                   ),
                 ),

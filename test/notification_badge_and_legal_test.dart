@@ -57,8 +57,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-              child: LegalDocumentBody(
-                  document: termsAndConditions, showTitle: false)),
+              child: LegalDocumentBody(document: termsAndConditions)),
         ),
       ));
       expect(find.text('Key points'), findsNothing);

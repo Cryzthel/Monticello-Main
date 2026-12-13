@@ -90,7 +90,7 @@ Future<bool> confirmReportDeletion(
           foregroundColor: Colors.white,
           elevation: 0,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         ),
         child: Text('Delete',
             style: sfPro(
@@ -146,7 +146,7 @@ Future<bool> deleteReport(BuildContext context, Incident incident) async {
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.backgroundElevated,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         side: const BorderSide(color: AppColors.innerStroke),
       ),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -160,7 +160,7 @@ Future<bool> deleteReport(BuildContext context, Incident incident) async {
     messenger.showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.danger,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       content: Text('Could not delete the report. Please try again.',
           style: sfPro(color: Colors.white, fontWeight: FontWeight.w500)),

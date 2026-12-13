@@ -164,7 +164,7 @@ void main() {
           (tester) async {
         await expectNoOverflow(
           tester,
-          LegalDocumentBody(document: doc, showTitle: true),
+          LegalDocumentBody(document: doc),
           textScale: 1.3,
         );
         // Every clause arrived, and the welcome block did not.

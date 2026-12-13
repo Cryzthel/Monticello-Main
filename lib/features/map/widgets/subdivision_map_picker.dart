@@ -193,7 +193,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                               decoration: BoxDecoration(
                                 color: widget.radarColor
                                     .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
                                 border: Border.all(
                                   color: widget.radarColor
                                       .withValues(alpha: 0.30),
@@ -229,7 +229,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                   setState(() => _satellite = !_satellite);
                 },
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                     child: Container(
@@ -238,7 +238,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                       decoration: BoxDecoration(
                         color: AppColors.backgroundSecondary
                             .withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border:
                             Border.all(color: AppColors.glassBorderLight),
                       ),
@@ -276,7 +276,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                 right: 8,
                 bottom: 8,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                     child: Container(
@@ -285,7 +285,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                       decoration: BoxDecoration(
                         color: AppColors.backgroundSecondary
                             .withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(
                             color: AppColors.primary.withValues(alpha: 0.30)),
                       ),

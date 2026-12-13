@@ -11,7 +11,6 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
-  google_fonts: ^6.1.0
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
   image_picker: ^1.0.4
@@ -110,7 +109,16 @@ flutter:
   # would silently render as Bold everywhere a label asked for semibold.
   # Italics are not bundled: nothing in the app sets FontStyle.italic.
   #
-  # Geist is SIL Open Font License 1.1 (Vercel) — assets/fonts/OFL.txt.
+  # Geist is SIL Open Font License 1.1 (Vercel) — assets/fonts/OFL-Geist.txt.
+  #
+  # Space Grotesk is the DISPLAY family: the handful of largest headings, and
+  # nothing else. It is the portals' `--font-display`, so the two platforms
+  # now agree on both faces rather than only on the body one. It was Plus
+  # Jakarta Sans, reached through google_fonts — the last text in the app
+  # whose face arrived over the network. Three weights, because display type
+  # only ever asks for regular, medium and bold; the w800 call sites resolve
+  # to Bold, which is the family's heaviest static cut.
+  # SIL Open Font License 1.1 — assets/fonts/OFL-SpaceGrotesk.txt.
   fonts:
     - family: Geist
       fonts:
@@ -124,3 +132,21 @@ flutter:
           weight: 700
         - asset: assets/fonts/Geist-ExtraBold.ttf
           weight: 800
+    - family: Space Grotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
+    # Geist Mono, for the ONE place the app sets figures that have to align in
+    # a column: the coordinate readout on the geofenced map card. It was
+    # Roboto Mono over the network; this is the same family as the body text,
+    # so a latitude no longer reads as though it came from another app.
+    - family: Geist Mono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600

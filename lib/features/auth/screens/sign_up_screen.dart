@@ -570,7 +570,7 @@ class _SignUpScreenState extends State<SignUpScreen>
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         backgroundColor: isError ? AppColors.danger : AppColors.success,
         shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         content: Row(
           children: [
             Icon(
@@ -763,6 +763,41 @@ class _SignUpNav extends StatelessWidget {
   }
 }
 
+
+/// The rule between the two documents in the terms sheet, with the name of
+/// the one BELOW it set into the line.
+///
+/// Reads as "you are now entering the Privacy Policy" rather than as a title,
+/// which is the whole difference: a title announces a document, and this
+/// marks a boundary inside one continuous scroll that the resident has to
+/// reach the end of before they can accept.
+class _DocumentTransition extends StatelessWidget {
+  const _DocumentTransition({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(height: 1, color: AuthTokens.border)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label.toUpperCase(),
+            style: sfPro(
+              fontSize: AppFontSize.micro,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        const Expanded(child: Divider(height: 1, color: AuthTokens.border)),
+      ],
+    );
+  }
+}
 
 /// The "I agree" row: a box, a sentence, and two real links.
 ///
@@ -1050,12 +1085,29 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                 children: [
                   // The same text Settings shows later — one source, so what a
                   // resident accepts here is what they can re-read there.
+                  //
+                  // Neither document prints its own title here any more: the
+                  // sheet is headed "Terms & Privacy Policy" four lines above,
+                  // so the Terms needed no second name. The SECOND one still
+                  // does — both documents number their clauses from 1, so
+                  // without a marker the Privacy Policy begins at "1.
+                  // Information We Collect" directly under the Terms' last
+                  // clause, and a resident has no way to see that they have
+                  // crossed from one agreement into another. That is the one
+                  // thing the removed titles were carrying that nothing else
+                  // did.
+                  //
+                  // So the transition is labelled rather than the document
+                  // titled: a rule with the name set INTO it, at the scale's
+                  // floor. It is a signpost, not a heading — no 20pt type, no
+                  // date, and nothing repeated next to anything that already
+                  // says it.
                   KeyedSubtree(
                     key: _termsKey,
                     child: const LegalDocumentBody(document: termsAndConditions),
                   ),
                   const SizedBox(height: 32),
-                  const Divider(height: 1, color: AuthTokens.border),
+                  const _DocumentTransition(label: 'Privacy Policy'),
                   const SizedBox(height: 32),
                   KeyedSubtree(
                     key: _privacyKey,
@@ -1067,7 +1119,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.info.withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(color: AppColors.info.withValues(alpha: 0.20)),
                       ),
                       child: Row(

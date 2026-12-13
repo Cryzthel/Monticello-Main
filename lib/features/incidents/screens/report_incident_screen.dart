@@ -661,7 +661,7 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen>
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         backgroundColor: isError ? AppColors.danger : AppColors.success,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         content: Text(
           message,
           style: sfPro(

@@ -131,6 +131,10 @@ class _ResidentTypeRow extends StatefulWidget {
   /// and its sentence are not crowded against each other.
   static const double minHeight = 62;
 
+  /// The brand rule on the chosen row's leading edge. Taken out of that row's
+  /// leading padding, so choosing a row moves nothing inside it.
+  static const double activeEdge = 3;
+
   @override
   State<_ResidentTypeRow> createState() => _ResidentTypeRowState();
 }
@@ -165,15 +169,45 @@ class _ResidentTypeRowState extends State<_ResidentTypeRow> {
           curve: Curves.easeOut,
           constraints:
               const BoxConstraints(minHeight: _ResidentTypeRow.minHeight),
+          // Fixed, and deliberately NOT reduced on the chosen row to make
+          // room for the active edge: the edge paints inside this padding, in
+          // the gutter, leaving 11pt between it and the radio. Taking the 3pt
+          // out of the padding instead would slide every row's contents 3pt
+          // left the moment it was chosen.
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           // No scale press here, unlike the sheet's choice tiles: a row inside
           // a bordered panel cannot shrink without lifting away from the
           // border it shares with its neighbour. The wash IS the press.
           color: selected
-              ? AuthTokens.brand.withValues(alpha: _pressed ? 0.09 : 0.05)
+              ? AuthTokens.brand.withValues(alpha: _pressed ? 0.10 : 0.07)
               : _pressed
                   ? const Color(0xFFF1F5F9)
                   : const Color(0x00000000),
+          // ── THE ACTIVE EDGE ────────────────────────────────────────────
+          // A 3pt brand rule down the leading side of the chosen row.
+          //
+          // Selection was carried by three soft cues at once — a 5% wash, the
+          // title turning brand-green, and the radio dot — and the first two
+          // are differences of a few percent in luminance that a resident
+          // outdoors, on a phone at half brightness, cannot see. The radio was
+          // doing the work alone, at 18pt, in the corner.
+          //
+          // A solid edge is the one cue that reads at arm's length, and it is
+          // the LEADING edge because these rows stack: the eye runs down the
+          // left side of a list, so that is where a marker is found without
+          // being looked for. (The property segments sit side by side and take
+          // the same marker on the bottom edge, for the same reason read the
+          // other way round.)
+          foregroundDecoration: selected
+              ? const BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: AuthTokens.brand,
+                      width: _ResidentTypeRow.activeEdge,
+                    ),
+                  ),
+                )
+              : null,
           child: Row(
             children: [
               _RadioDot(selected: selected),

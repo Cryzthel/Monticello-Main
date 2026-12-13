@@ -41,13 +41,18 @@ void main() {
     });
   });
 
-  testWidgets('the reader renders headings, bullets and the date',
+  testWidgets('the reader names the document once, and does not date it',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: LegalDocumentScreen(document: termsAndConditions),
     ));
+    // Once: the screen's own header bar. The body used to print the title
+    // again directly below it, and a "Last Updated" line under that.
     expect(find.text('Terms and Conditions'), findsOneWidget);
-    expect(find.text('Last Updated: September 2, 2026'), findsOneWidget);
+    expect(find.textContaining('Last Updated'), findsNothing);
+    // The date is still ON the document — it is simply not shown to a
+    // resident who came to read the terms.
+    expect(termsAndConditions.lastUpdated, isNotNull);
     expect(find.text('1. Acceptance of Terms'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Using the SOS button without a legitimate emergency.'),

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -348,14 +347,14 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
   /// gradient shell elsewhere).
   Widget _glassChip({required IconData icon, required String label}) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: AppColors.backgroundSecondary.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: AppColors.glassBorderLight),
           ),
           child: Row(
@@ -436,14 +435,14 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
   Widget _statusChip() {
     final (color, icon, label) = _statusVisuals();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: AppColors.backgroundSecondary.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(color: AppColors.glassBorderLight),
           ),
           child: Row(
@@ -503,7 +502,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -585,14 +584,21 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
           child: Text(
             value,
             style: mono
-                // `monospace` fallback for the same reason sfPro carries one:
-                // an unfetched Roboto Mono must degrade to the platform's own
-                // monospace face, not to a font with no metrics.
-                ? GoogleFonts.robotoMono(
+                // Geist Mono, bundled — the app's last runtime-fetched
+                // typeface was here. The `monospace` fallback stays for the
+                // same reason sfPro carries one: it is the chain behind a
+                // glyph the family does not hold, and for a figure readout
+                // the fallback must itself be fixed-width or the columns
+                // stop lining up, which is the only reason this is not the
+                // body face.
+                ? sfPro(
                     fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w600,
                     color: AppColors.onGlassPrimary,
-                  ).copyWith(fontFamilyFallback: const ['monospace'])
+                  ).copyWith(
+                    fontFamily: kMonoFontFamily,
+                    fontFamilyFallback: const ['monospace'],
+                  )
                 : _t(
                     size: AppFontSize.caption,
                     weight: FontWeight.w600,
