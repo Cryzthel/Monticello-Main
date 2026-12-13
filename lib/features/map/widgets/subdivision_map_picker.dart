@@ -9,6 +9,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
+import 'package:monticello_villas_app/core/widgets/map_controls.dart';
+import 'package:monticello_villas_app/features/map/widgets/map_pin.dart';
 
 typedef PinChanged = void Function(LatLng position);
 
@@ -164,31 +166,56 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                   // drawing past 19 and leaves a blank grid on over-zoom.
                   maxNativeZoom: 19,
                 ),
-                // LINE ONLY, one colour on both basemaps. The fill went for the
-                // same reason it went everywhere else: it tinted the imagery
-                // being read. The per-basemap white/blue swap went with it —
-                // the boundary is the same boundary whichever tiles are under
-                // it, and emerald holds up on both.
+                // THE PORTALS' BOUNDARY, two strokes and a faint interior —
+                // see BoundaryStyle. Two layers rather than one Polygon,
+                // because flutter_map gives a Polygon a single border: the
+                // casing is the wider one underneath, and it has to be its
+                // own layer to be painted first.
+                PolygonLayer(
+                  polygons: [
+                    Polygon(
+                      points: MapConstants.subdivisionBoundary,
+                      color: BoundaryStyle.fill
+                          .withValues(alpha: BoundaryStyle.fillOpacity),
+                      borderColor: BoundaryStyle.casing,
+                      borderStrokeWidth: BoundaryStyle.casingWidth,
+                    ),
+                  ],
+                ),
                 PolygonLayer(
                   polygons: [
                     Polygon(
                       points: MapConstants.subdivisionBoundary,
                       color: Colors.transparent,
-                      borderColor: AppColors.accentPrimary,
-                      borderStrokeWidth: 2,
+                      borderColor: BoundaryStyle.stroke,
+                      borderStrokeWidth: BoundaryStyle.coreWidth,
                     ),
                   ],
                 ),
+                // THE SAME PIN THE NATIVE PICKER DRAWS — see MapPin. This
+                // used to be a static dot in a faint ring, and because a
+                // build without a Mapbox token lands here, the plainer pin
+                // was the one most residents actually saw.
+                //
+                // `alignment: center` with MapPin's own box puts the needle's
+                // FOOT on the coordinate: the box is twice `head + tail`
+                // tall precisely so the tip lands on its centre.
+                //
+                // `moving` is always false here. On the native picker the pin
+                // is locked to the viewport centre and the map slides under
+                // it, so it must hold still while a finger is down; here the
+                // pin sits on the point that was tapped and the map does not
+                // carry it, so it is always at rest — and at rest it bounces.
                 MarkerLayer(
                   markers: [
                     Marker(
-                      width: 40,
-                      height: 40,
+                      width: MapPin.headSize,
+                      height: MapPin.boxHeight,
                       point: widget.selected,
                       alignment: Alignment.center,
-                      child: _ModernPin(
+                      child: MapPin(
+                        moving: false,
                         color: widget.radarColor,
-                        satellite: _satellite,
                       ),
                     ),
                   ],
@@ -297,10 +324,18 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // MapActionIcons, NOT a pair chosen here. The same
+                          // button on the native picker drew
+                          // `globeHemisphereWest` for satellite while this one
+                          // drew `planet`, in a different weight and size —
+                          // one action, two icons, decided by which picker the
+                          // build happened to show. The registry exists to
+                          // stop exactly that, and this was the call site
+                          // ignoring it.
                           Icon(
                             _satellite
-                                ? PhosphorIconsFill.mapTrifold
-                                : PhosphorIconsFill.planet,
+                                ? MapActionIcons.toStreets
+                                : MapActionIcons.toSatellite,
                             size: 15,
                             color: AppColors.textPrimary,
                           ),
@@ -367,46 +402,6 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ModernPin extends StatelessWidget {
-  final Color color;
-  final bool satellite;
-
-  const _ModernPin({required this.color, required this.satellite});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color.withValues(alpha: 0.12),
-            border: Border.all(color: color.withValues(alpha: 0.30), width: 1.5),
-          ),
-        ),
-        Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-            border: Border.all(
-              color: satellite ? Colors.black54 : Colors.white,
-              width: 2.5,
-            ),
-            // Neutral — see map_screen. Was the pin colour at 45%, washing
-            // the imagery immediately under the pin.
-            boxShadow: AppShadows.sm,
-          ),
-        ),
-      ],
     );
   }
 }

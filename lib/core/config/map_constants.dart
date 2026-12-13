@@ -1,6 +1,58 @@
+// `Color` only — this file is configuration, not a widget library, and a
+// full material import here would let UI creep into it.
+import 'dart:ui' show Color;
+
 import 'package:latlong2/latlong.dart';
 
 import 'package:monticello_villas_app/core/config/subdivision_boundary.dart';
+
+/// How the subdivision perimeter is painted, on every map in the app.
+///
+/// ── IT IS A COPY OF THE PORTALS', ON PURPOSE ──────────────────────────────
+/// These five values mirror `BOUNDARY_STYLE` in
+/// `web-portal/packages/shared/src/lib/subdivisionBoundary.js` exactly. The
+/// dispatcher looking at the Admin map and the resident looking at the
+/// report screen are looking at the same perimeter, and until now they were
+/// looking at it in different colours: mobile had been simplified to a
+/// single 2pt emerald stroke, with a note in the source conceding that it
+/// "no longer matches the dispatcher's map on COLOUR".
+///
+/// ── WHY TWO STROKES ───────────────────────────────────────────────────────
+/// Oxblood is very dark. On satellite imagery — trees, asphalt, shadow — a
+/// dark line disappears into what it is drawn over. The gold casing is laid
+/// down first and wider, so the core always sits on a bright halo and the
+/// perimeter reads on any basemap. It is the standard road-casing trick,
+/// used here for the same reason roads use it.
+///
+/// The casing must be drawn BEFORE the core at every call site, because
+/// these are annotations and annotations stack in creation order.
+///
+/// ── THE FILL, AND WHAT IT COSTS ───────────────────────────────────────────
+/// 7% oxblood inside the ring. It is what makes "inside" legible as an area
+/// rather than as a line you have to trace, which matters most on the
+/// picker, where the resident is deciding whether a spot counts.
+///
+/// It was removed from the home card once, for a real reason worth keeping
+/// in view: that card opens on satellite, and a tint over the imagery is a
+/// tint over the roofs a resident is reading. 7% is faint enough to live
+/// with, and matching the portals was asked for explicitly — but if the
+/// shading ever bites, this is the value to drop, not the strokes.
+class BoundaryStyle {
+  BoundaryStyle._();
+
+  /// Oxblood core stroke.
+  static const Color stroke = Color(0xFF3C0008);
+
+  /// Gold casing, drawn UNDER the core.
+  static const Color casing = Color(0xFFF5C451);
+
+  static const Color fill = Color(0xFF3C0008);
+  static const double fillOpacity = 0.07;
+
+  static const double coreWidth = 2.2;
+  static const double casingWidth = 5;
+}
+
 
 class MapConstants {
   MapConstants._();

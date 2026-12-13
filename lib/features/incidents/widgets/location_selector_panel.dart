@@ -114,6 +114,7 @@ class AddressInput extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.maxLines = 1,
+    this.minLines,
     this.suffix,
     this.onChanged,
     this.onTap,
@@ -132,7 +133,13 @@ class AddressInput extends StatelessWidget {
   final IconData? icon;
   final FocusNode? focusNode;
   final bool autofocus;
-  final int maxLines;
+  /// null means "grow without limit" — the field takes as many lines as the
+  /// text needs. [minLines] then sets how tall it is while empty.
+  final int? maxLines;
+
+  /// The height the box has when it is empty, in lines. Only meaningful for a
+  /// multi-line field; a single-line one is already one line tall.
+  final int? minLines;
   final Widget? suffix;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onTap;
@@ -151,6 +158,9 @@ class AddressInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasIcon = icon != null;
+    // `maxLines: null` is the auto-growing case, and it is NOT single-line:
+    // comparing to 1 would have made an unbounded field centre its text and
+    // sit at one line's height.
     final single = maxLines == 1;
 
     final field = TextField(
@@ -159,6 +169,7 @@ class AddressInput extends StatelessWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       maxLines: maxLines,
+      minLines: minLines,
       onChanged: onChanged,
       onTap: onTap,
       readOnly: readOnly,
@@ -420,24 +431,54 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
     }
   }
 
-  Future<void> _select(SubdivisionAddress address) async {
+  /// Takes the lot the resident picked.
+  ///
+  /// ── THE ANSWER IS COMMITTED BEFORE THE HISTORY IS WRITTEN ────────────
+  /// This used to run the other way round: `await remember()`, then
+  /// `await load()`, then `if (!mounted) return;`, and only then set the
+  /// address. The comment defended the order — the entry should survive an
+  /// abandoned report — but it put two platform-channel round trips, and a
+  /// liveness check, in front of the one thing the tap was for.
+  ///
+  /// Two consequences, both silent. Until SharedPreferences answered, the
+  /// tap had produced NOTHING: no text in the box, no value in the form,
+  /// the dropdown still open. And if the widget went away during those
+  /// awaits — tap a lot, leave the step — the early return dropped the
+  /// selection on the floor without ever telling the form, so the resident
+  /// came back to an empty field they were sure they had filled in.
+  ///
+  /// Now the address is committed synchronously, which is what a tap should
+  /// feel like, and the history is written behind it. The history is a
+  /// convenience; the address is the answer, and the answer must not wait on
+  /// the convenience — nor be lost with it.
+  void _select(SubdivisionAddress address) {
     HapticFeedback.selectionClick();
-    // Persisted BEFORE anything else, so the entry survives even if the report
-    // is abandoned — which is exactly when a resident is most likely to come
-    // back and file it again.
-    await RecentLocationsStore.remember(address);
-    final refreshed = await RecentLocationsStore.load();
-    if (!mounted) return;
-
     setState(() {
-      _recents = refreshed;
-      _recentsLoaded = true;
       _typing = false;
       _committed = address;
       _query.text = address.label;
     });
     widget.onAddressChanged(address);
     _focus.unfocus();
+    unawaited(_remember(address));
+  }
+
+  /// Writes the pick to the recents list, and refreshes it if we are still
+  /// here to show it. [RecentLocationsStore] swallows its own failures, so
+  /// this cannot throw — and if that ever changes, losing the history still
+  /// must not cost the selection that has already been made.
+  Future<void> _remember(SubdivisionAddress address) async {
+    try {
+      await RecentLocationsStore.remember(address);
+      final refreshed = await RecentLocationsStore.load();
+      if (!mounted) return;
+      setState(() {
+        _recents = refreshed;
+        _recentsLoaded = true;
+      });
+    } catch (_) {
+      // History only.
+    }
   }
 
   /// The keyboard's search key. [AddressInput] has already dropped focus by
@@ -450,7 +491,7 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
     final best = _typing && value.trim().isNotEmpty && _results.isNotEmpty
         ? _results.first
         : null;
-    if (best != null) unawaited(_select(best));
+    if (best != null) _select(best);
   }
 
   void _clear() {

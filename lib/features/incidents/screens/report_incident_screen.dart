@@ -169,11 +169,6 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen>
   /// text instead of this whole form.
   late final ValueNotifier<LatLng> _livePin;
 
-  /// The reporter's registered lot line, read once. It was `_lotLine()` in
-  /// build, so every pin commit started a new read and flashed the read-out
-  /// back to "…".
-  late final Future<String> _lotLineFuture = _lotLine();
-
   @override
   void initState() {
     super.initState();
@@ -729,14 +724,6 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen>
     setState(() => _setPin(next));
   }
 
-  Future<String> _lotLine() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return 'Not signed in';
-    final prop = await PropertyStorage.loadForUser(user.uid);
-    if (prop == null) return 'Complete property verification';
-    return 'Phase ${prop.phase} • Block ${prop.block} • Lot ${prop.lot}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -826,7 +813,6 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen>
           descCtrl: _descCtrl,
           address: _address,
           onAddressChanged: _onAddressChanged,
-          lotLineFuture: _lotLineFuture,
           livePin: _livePin,
           onPinChanged: (ll) => setState(() => _setPin(ll)),
           locationError: _locationError,
@@ -1388,7 +1374,6 @@ class _MapStep extends StatelessWidget {
   final TextEditingController descCtrl;
   final SubdivisionAddress? address;
   final ValueChanged<SubdivisionAddress?> onAddressChanged;
-  final Future<String> lotLineFuture;
   final ValueNotifier<LatLng> livePin;
   final ValueChanged<LatLng> onPinChanged;
   final String? locationError;
@@ -1401,7 +1386,6 @@ class _MapStep extends StatelessWidget {
     required this.descCtrl,
     required this.address,
     required this.onAddressChanged,
-    required this.lotLineFuture,
     required this.livePin,
     required this.onPinChanged,
     required this.categoryColor,
@@ -1453,11 +1437,24 @@ class _MapStep extends StatelessWidget {
           //    when a photo or clip is attached on the next step — see
           //    _recordCaptureTime.
           const SizedBox(height: _kStepGap),
+          // ── COMPACT AT REST, GROWS AS IT IS FILLED ──────────────────
+          // It was a fixed four-line box: about 100pt of empty field sitting
+          // between the address and the map before a word is typed, on a
+          // step that already has to fit a map and a footer. Four lines is
+          // also not generous — a resident describing an incident properly
+          // runs past it and then types into a four-line window with a
+          // scrollbar, which is the worst of both.
+          //
+          // Two lines at rest, then unbounded. The box asks for as little as
+          // it can while still looking like somewhere to write a sentence
+          // rather than a name, and takes exactly as much room as the
+          // description actually needs.
           _FormField(
             controller: descCtrl,
             label: 'Incident details',
             hint: 'Enter your incident details…',
-            maxLines: 4,
+            minLines: 2,
+            maxLines: null,
           ),
           if (descError != null) ...[
             const SizedBox(height: 8),
@@ -1486,7 +1483,7 @@ class _MapStep extends StatelessWidget {
           ValueListenableBuilder<LatLng>(
             valueListenable: livePin,
             builder: (_, live, __) =>
-                _CoordinateReadout(pin: live, lotLineFuture: lotLineFuture),
+                _CoordinateReadout(pin: live),
           ),
         ],
       ),
@@ -1495,11 +1492,31 @@ class _MapStep extends StatelessWidget {
 }
 
 /// Pin coordinates plus the resident's registered lot, above the address form.
+/// The pin's coordinate, under the map.
+///
+/// ── IT USED TO CARRY THE REPORTER'S OWN ADDRESS TOO ───────────────────────
+/// Right-aligned in the same pill: "Phase 2 • Block 5 • Lot 12", read from
+/// the reporter's registered property. Two problems with it, and the second
+/// is the worse one.
+///
+/// It repeated the form. The step's first field is Phase, Block & Lot, forty
+/// points above this; a resident who has just filled it in does not need it
+/// read back under the map.
+///
+/// And it was not even the same address. The field above says where the
+/// INCIDENT is; this said where the REPORTER LIVES. Those differ whenever
+/// somebody reports anything that did not happen on their own lot — the
+/// gate, the clubhouse, a neighbour's frontage — so the screen showed two
+/// different addresses, in the same step, with nothing to say which was
+/// which. Removing it is not only de-duplication; it removes a line that
+/// could contradict the answer directly above it.
+///
+/// `_lotLine()`, `_lotLineFuture` and the plumbing that carried it down two
+/// widgets went with it: nothing else read them.
 class _CoordinateReadout extends StatelessWidget {
-  const _CoordinateReadout({required this.pin, required this.lotLineFuture});
+  const _CoordinateReadout({required this.pin});
 
   final LatLng pin;
-  final Future<String> lotLineFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -1523,27 +1540,6 @@ class _CoordinateReadout extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
-          ),
-          const SizedBox(width: 10),
-          // Flexible, right-aligned: "Complete property verification" beside
-          // a coordinate pair is wider than a 320pt phone, and the Spacer this
-          // replaced let the pair overflow the pill instead of the label
-          // giving way.
-          Expanded(
-            child: FutureBuilder<String>(
-            future: lotLineFuture,
-            builder: (_, snap) => Text(
-              snap.data ?? '…',
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: sfPro(
-                fontSize: AppFontSize.caption,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
-              ),
-            ),
-          ),
           ),
         ],
       ),
@@ -1569,12 +1565,14 @@ class _FormField extends StatelessWidget {
     required this.label,
     required this.hint,
     this.maxLines = 1,
+    this.minLines,
   });
 
   final TextEditingController controller;
   final String label;
   final String hint;
-  final int maxLines;
+  final int? maxLines;
+  final int? minLines;
 
   // ── THE SHARED METRICS ────────────────────────────────────────────────────
   // Every number the form's inputs use lives here, and every field reads them.
@@ -1616,6 +1614,7 @@ class _FormField extends StatelessWidget {
       hint: hint,
       label: label,
       maxLines: maxLines,
+      minLines: minLines,
     );
   }
 }

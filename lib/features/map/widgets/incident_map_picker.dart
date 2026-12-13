@@ -18,6 +18,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
+import 'package:monticello_villas_app/features/map/widgets/map_pin.dart';
 import 'package:monticello_villas_app/core/widgets/map_controls.dart';
 import 'package:monticello_villas_app/features/map/widgets/subdivision_map_picker.dart';
 import 'package:monticello_villas_app/features/property/services/lot_reference_store.dart';
@@ -93,6 +94,8 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
   MapboxMap? _map;
 
   /// The subdivision perimeter — one stroke, no fill. See [_drawBoundary].
+  PolygonAnnotationManager? _boundaryFill;
+  PolylineAnnotationManager? _boundaryCasing;
   PolylineAnnotationManager? _boundaryCore;
 
   /// The Grab-style nearby-lot tags: a dot at each known lot and its label
@@ -410,6 +413,9 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     if (map == null) return;
 
     // One manager for one line.
+    // Creation order IS paint order: fill, then casing, then core on top.
+    _boundaryFill = await map.annotations.createPolygonAnnotationManager();
+    _boundaryCasing = await map.annotations.createPolylineAnnotationManager();
     _boundaryCore = await map.annotations.createPolylineAnnotationManager();
     await _drawBoundary();
 
@@ -516,15 +522,31 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     // bringing the coloured bloom back — white separates the line from the
     // imagery without tinting it.
     //
-    // PARITY NOTE: the oxblood/gold two-stroke this once carried mirrored
-    // BOUNDARY_STYLE in `web-portal/src/shared/lib/subdivisionBoundary.js`, so
-    // this picker no longer matches the dispatcher's map on COLOUR. The
-    // geometry is still the shared GeoJSON, which is the part that must agree.
+    // PARITY RESTORED (2026-12-14): the oxblood core over a gold casing, and
+    // the 7% interior, are BoundaryStyle — a direct copy of the portals'
+    // BOUNDARY_STYLE. The geometry was always the shared GeoJSON; now the
+    // paint agrees too, so a dispatcher and a resident describing "the line"
+    // are describing the same thing.
+    await _boundaryFill?.create(
+      PolygonAnnotationOptions(
+        geometry: Polygon(coordinates: [ring]),
+        fillColor: BoundaryStyle.fill.toARGB32(),
+        fillOpacity: BoundaryStyle.fillOpacity,
+      ),
+    );
+    await _boundaryCasing?.create(
+      PolylineAnnotationOptions(
+        geometry: LineString(coordinates: ring),
+        lineColor: BoundaryStyle.casing.toARGB32(),
+        lineWidth: BoundaryStyle.casingWidth,
+        lineJoin: LineJoin.ROUND,
+      ),
+    );
     await _boundaryCore?.create(
       PolylineAnnotationOptions(
         geometry: LineString(coordinates: ring),
-        lineColor: AppColors.accentPrimary.toARGB32(),
-        lineWidth: 2,
+        lineColor: BoundaryStyle.stroke.toARGB32(),
+        lineWidth: BoundaryStyle.coreWidth,
         lineJoin: LineJoin.ROUND,
       ),
     );
@@ -672,10 +694,75 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     });
   }
 
+  /// Drops every annotation manager this widget made.
+  ///
+  /// A style load destroys the managers' underlying layers, so the Dart-side
+  /// handles are dead afterwards — but only the handles the map still knows
+  /// about are worth removing, and a manager whose layer is already gone
+  /// throws on removal. Hence the per-manager catch: this is cleanup, and
+  /// cleanup that can fail loudly is worse than none.
+  ///
+  /// Nulling the fields is the part that matters. [_buildAnnotations] overwrites
+  /// them anyway, but a failure between the two would otherwise leave the
+  /// widget holding managers that no longer exist.
+  Future<void> _discardAnnotations() async {
+    final map = _map;
+    if (map == null) return;
+    for (final m in <dynamic>[_boundaryFill, _boundaryCasing, _boundaryCore, _lotDots, _lotLabels]) {
+      if (m == null) continue;
+      try {
+        await map.annotations.removeAnnotationManager(m);
+      } catch (_) {
+        // Already gone with the old style.
+      }
+    }
+    _boundaryFill = null;
+    _boundaryCasing = null;
+    _boundaryCore = null;
+    _lotDots = null;
+    _lotLabels = null;
+  }
+
+  /// ── THE STATE FOLLOWS THE MAP, NOT THE TAP ───────────────────────────
+  /// This used to flip `_satellite` in a setState and THEN ask the map to
+  /// load the new style. Two things went wrong with that, and both were
+  /// invisible in the happy case.
+  ///
+  /// The button lied. `_satellite` is what draws the icon and the label, so
+  /// the moment it flipped the control read "Street" — meaning "you are on
+  /// satellite" — whether or not the imagery ever arrived. A load that threw
+  /// (a dropped connection, a style the token cannot fetch) left a button
+  /// insisting the map was showing something it was not, and no error
+  /// anywhere, because nothing caught one.
+  ///
+  /// And it drew the boundary twice. A style load destroys the annotation
+  /// managers, so the rebuild afterwards is correct — but if the load failed,
+  /// the style and its managers were still there, and the rebuild added a
+  /// SECOND set of annotations on top of the first. Toggle a few times
+  /// against a bad connection and the perimeter quietly thickens.
+  ///
+  /// Now: load first, and only adopt the new state if the map took it. The
+  /// old managers are removed explicitly before the new ones are made, so
+  /// the count cannot creep whichever way the load goes.
   Future<void> _toggleStyle() async {
-    setState(() => _satellite = !_satellite);
-    await _map?.loadStyleURI(_styleUri);
-    // The style swap discards the previous managers; rebuild onto the new one.
+    final map = _map;
+    if (map == null) return;
+    final next = !_satellite;
+
+    try {
+      await map.loadStyleURI(
+        next
+            ? MapConstants.mapboxStyleUri(MapConstants.styleSatellite)
+            : MapConstants.mapboxStyleUri(MapConstants.styleStreet),
+      );
+    } catch (_) {
+      // The map kept the style it had, so the button must say so.
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() => _satellite = next);
+    await _discardAnnotations();
     await _buildAnnotations();
   }
 
@@ -806,7 +893,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _dragging,
                   builder: (context, dragging, _) =>
-                      _CentrePin(moving: dragging, color: widget.radarColor),
+                      MapPin(moving: dragging, color: widget.radarColor),
                 ),
               ),
             ),
@@ -1052,183 +1139,3 @@ class _GlassBar extends StatelessWidget {
 ///
 /// The bounce lifts only the drawing — the tip's resting position, and so the
 /// coordinate reported, never moves.
-class _CentrePin extends StatefulWidget {
-  const _CentrePin({required this.moving, required this.color});
-
-  /// True while a finger is on the map or the camera is moving.
-  final bool moving;
-
-  /// The selected category's colour.
-  final Color color;
-
-  /// ── 42, AND THE BUDGET THAT SETS IT ──────────────────────────────────────
-  ///
-  /// This map is 240px tall and carries a badge tethered above the pin, so the
-  /// head is capped by how far that badge ends up from the coordinate against
-  /// the 120px of viewport above centre. Give the map more height and this is
-  /// the number to raise.
-  static const double _headSize = 36;
-
-  /// The white rim around the coloured disc.
-  static const double _rimWidth = 3;
-
-  /// ── THE GRAB PIN: A HEAD ON A STICK ────────────────────────────────────
-  /// A round head on a thin needle, standing on a dot of shadow. The needle's
-  /// FOOT is the coordinate — a 3px point is a far more exact thing to aim
-  /// than the blunt apex of a triangle under a wide disc, which is the whole
-  /// reason Grab's pin is drawn this way.
-  static const double _tailHeight = 16;
-  static const double _stickWidth = 3;
-
-  /// How high the idle bounce lifts the pin, at its peak.
-  static const double bounceHeight = 9;
-
-  /// One full bounce, up and back down.
-  static const Duration bouncePeriod = Duration(milliseconds: 1100);
-
-  /// How far the top of the pin head sits above the coordinate under the tip.
-  static const double pinHeightAboveCentre = _headSize + _tailHeight;
-
-  /// Height of the whole widget, and the arithmetic that keeps the pin's TIP on
-  /// the exact centre of the viewport: content above the tip and the space
-  /// below it balance, `head + tail` each.
-  static const double _boxHeight = (_headSize + _tailHeight) * 2;
-
-  @override
-  State<_CentrePin> createState() => _CentrePinState();
-}
-
-class _CentrePinState extends State<_CentrePin>
-    with SingleTickerProviderStateMixin {
-  /// 0 = resting on the tip, 1 = top of the bounce.
-  late final AnimationController _lift = AnimationController(vsync: this);
-  Timer? _resume;
-
-  bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(_CentrePin oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.moving != widget.moving) _sync();
-  }
-
-  void _sync() {
-    _resume?.cancel();
-    if (widget.moving || _reduceMotion) {
-      // Snap down: the finger is aiming, so the tip must be still.
-      _lift.animateTo(0,
-          duration: const Duration(milliseconds: 90), curve: Curves.easeOut);
-      return;
-    }
-    // Released: settle, then a beat, then bounce.
-    _resume = Timer(const Duration(milliseconds: 350), () {
-      if (!mounted || widget.moving) return;
-      _lift.repeat(reverse: true, period: _CentrePin.bouncePeriod ~/ 2);
-    });
-  }
-
-  @override
-  void dispose() {
-    _resume?.cancel();
-    _lift.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = widget.color;
-    return SizedBox(
-      width: _CentrePin._headSize,
-      height: _CentrePin._boxHeight,
-      child: AnimatedBuilder(
-        animation: _lift,
-        builder: (context, _) {
-          // Eased both ways: slow at the top like something hanging, quicker
-          // near the ground like something landing.
-          final t = Curves.easeInOutSine.transform(_lift.value);
-          final rise = t * _CentrePin.bounceHeight;
-          return Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              // Ground shadow on the coordinate: smaller and fainter as the
-              // pin rises, which is what sells the height.
-              Positioned(
-                top: _CentrePin.pinHeightAboveCentre - 2,
-                child: Opacity(
-                  opacity: 0.35 - 0.2 * t,
-                  child: Container(
-                    width: 10 - 4 * t,
-                    height: 4 - 1.5 * t,
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: -rise,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: _CentrePin._headSize,
-                      height: _CentrePin._headSize,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.onAccent,
-                          width: _CentrePin._rimWidth,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.shadowMedium,
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      // The centre dot: the classic pin's "here", and what
-                      // keeps a dark category colour from reading as a hole.
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: const BoxDecoration(
-                          color: AppColors.onAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                    // The needle, tucked 2px up under the head so the join has
-                    // no gap, rounded at the foot. Its bottom is the
-                    // coordinate.
-                    Transform.translate(
-                      offset: const Offset(0, -2),
-                      child: Container(
-                        width: _CentrePin._stickWidth,
-                        height: _CentrePin._tailHeight + 2,
-                        decoration: BoxDecoration(
-                          color: Color.lerp(color, Colors.black, 0.25),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}

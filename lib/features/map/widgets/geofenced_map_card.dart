@@ -241,13 +241,29 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
             ),
             // Geofence boundary (the village perimeter). Line only, emerald,
             // 2px — the same stroke all four maps draw.
+            // THE PORTALS' BOUNDARY, two strokes and a faint interior —
+            // see BoundaryStyle. Two layers rather than one Polygon,
+            // because flutter_map gives a Polygon a single border: the
+            // casing is the wider one underneath, and it has to be its
+            // own layer to be painted first.
+            PolygonLayer(
+              polygons: [
+                Polygon(
+                  points: MapConstants.subdivisionBoundary,
+                  color: BoundaryStyle.fill
+                      .withValues(alpha: BoundaryStyle.fillOpacity),
+                  borderColor: BoundaryStyle.casing,
+                  borderStrokeWidth: BoundaryStyle.casingWidth,
+                ),
+              ],
+            ),
             PolygonLayer(
               polygons: [
                 Polygon(
                   points: MapConstants.subdivisionBoundary,
                   color: Colors.transparent,
-                  borderColor: AppColors.accentPrimary,
-                  borderStrokeWidth: 2,
+                  borderColor: BoundaryStyle.stroke,
+                  borderStrokeWidth: BoundaryStyle.coreWidth,
                 ),
               ],
             ),

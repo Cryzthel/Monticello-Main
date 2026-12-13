@@ -137,6 +137,8 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
   bool? _hasHeading;
 
   /// The subdivision perimeter — one stroke, no fill. See [_drawBoundary].
+  PolygonAnnotationManager? _boundaryFill;
+  PolylineAnnotationManager? _boundaryCasing;
   PolylineAnnotationManager? _boundaryCore;
 
   /// What the puck is currently showing, so a refresh that would send
@@ -775,6 +777,10 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     _pin = null;
     _markerKey = null;
     try {
+      // Creation order IS paint order: fill, then casing, then core.
+      _boundaryFill = await map.annotations.createPolygonAnnotationManager();
+      _boundaryCasing =
+          await map.annotations.createPolylineAnnotationManager();
       _boundaryCore = await map.annotations.createPolylineAnnotationManager();
       // After the boundary, so the pin draws above the line.
       final pins = await map.annotations.createPointAnnotationManager();
@@ -806,24 +812,105 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     // ONE LINE, no fill — the same treatment the incident picker uses, so the
     // subdivision looks identical on both maps.
     //
-    // Gone: the 7% oxblood interior fill and the gold casing beneath the core.
-    // The fill shaded every roof inside the estate, and this card sits under
-    // satellite imagery by default, where that is exactly the detail a resident
-    // is looking at.
+    // BACK, and matching the portals: see BoundaryStyle, which records both
+    // the reason and the cost. This card opens on satellite, so it is the one
+    // place the 7% interior is most likely to be felt; it is also the place a
+    // resident most often compares what they see here with what a guard sees
+    // on the dispatch map.
+    await _boundaryFill?.create(
+      PolygonAnnotationOptions(
+        geometry: Polygon(coordinates: [ring]),
+        fillColor: BoundaryStyle.fill.toARGB32(),
+        fillOpacity: BoundaryStyle.fillOpacity,
+      ),
+    );
+    await _boundaryCasing?.create(
+      PolylineAnnotationOptions(
+        geometry: LineString(coordinates: ring),
+        lineColor: BoundaryStyle.casing.toARGB32(),
+        lineWidth: BoundaryStyle.casingWidth,
+        lineJoin: LineJoin.ROUND,
+      ),
+    );
     await _boundaryCore?.create(
       PolylineAnnotationOptions(
         geometry: LineString(coordinates: ring),
-        lineColor: AppColors.accentPrimary.toARGB32(),
-        lineWidth: 2,
+        lineColor: BoundaryStyle.stroke.toARGB32(),
+        lineWidth: BoundaryStyle.coreWidth,
         lineJoin: LineJoin.ROUND,
       ),
     );
   }
 
+  /// Drops every annotation manager this widget made.
+  ///
+  /// A style load destroys the managers' underlying layers, so the Dart-side
+  /// handles are dead afterwards — but only the handles the map still knows
+  /// about are worth removing, and a manager whose layer is already gone
+  /// throws on removal. Hence the per-manager catch: this is cleanup, and
+  /// cleanup that can fail loudly is worse than none.
+  ///
+  /// Nulling the fields is the part that matters. [_buildLayers] overwrites
+  /// them anyway, but a failure between the two would otherwise leave the
+  /// widget holding managers that no longer exist.
+  Future<void> _discardAnnotations() async {
+    final map = _map;
+    if (map == null) return;
+    for (final m in <dynamic>[_boundaryFill, _boundaryCasing, _boundaryCore, _pinManager]) {
+      if (m == null) continue;
+      try {
+        await map.annotations.removeAnnotationManager(m);
+      } catch (_) {
+        // Already gone with the old style.
+      }
+    }
+    _boundaryFill = null;
+    _boundaryCasing = null;
+    _boundaryCore = null;
+    _pinManager = null;
+  }
+
+  /// ── THE STATE FOLLOWS THE MAP, NOT THE TAP ───────────────────────────
+  /// This used to flip `_satellite` in a setState and THEN ask the map to
+  /// load the new style. Two things went wrong with that, and both were
+  /// invisible in the happy case.
+  ///
+  /// The button lied. `_satellite` is what draws the icon and the label, so
+  /// the moment it flipped the control read "Street" — meaning "you are on
+  /// satellite" — whether or not the imagery ever arrived. A load that threw
+  /// (a dropped connection, a style the token cannot fetch) left a button
+  /// insisting the map was showing something it was not, and no error
+  /// anywhere, because nothing caught one.
+  ///
+  /// And it drew the boundary twice. A style load destroys the annotation
+  /// managers, so the rebuild afterwards is correct — but if the load failed,
+  /// the style and its managers were still there, and the rebuild added a
+  /// SECOND set of annotations on top of the first. Toggle a few times
+  /// against a bad connection and the perimeter quietly thickens.
+  ///
+  /// Now: load first, and only adopt the new state if the map took it. The
+  /// old managers are removed explicitly before the new ones are made, so
+  /// the count cannot creep whichever way the load goes.
   Future<void> _toggleStyle() async {
     HapticFeedback.selectionClick();
-    setState(() => _satellite = !_satellite);
-    await _map?.loadStyleURI(_styleUri);
+    final map = _map;
+    if (map == null) return;
+    final next = !_satellite;
+
+    try {
+      await map.loadStyleURI(
+        next
+            ? MapConstants.mapboxStyleUri(MapConstants.styleSatellite)
+            : MapConstants.mapboxStyleUri(MapConstants.styleStreet),
+      );
+    } catch (_) {
+      // The map kept the style it had, so the button must say so.
+      return;
+    }
+    if (!mounted) return;
+
+    setState(() => _satellite = next);
+    await _discardAnnotations();
     await _buildLayers();
   }
 
