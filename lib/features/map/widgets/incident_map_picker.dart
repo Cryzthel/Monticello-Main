@@ -826,6 +826,11 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
         height: widget.height,
         showHint: widget.showHint,
         radarColor: widget.radarColor,
+        // The read-out below the map follows the pin on the fallback too.
+        // It did not before: `liveCentre` stopped at this boundary, so a
+        // token-less build — which is every build that shows this branch —
+        // had a coordinate line that only updated once the pin was let go.
+        liveCentre: widget.liveCentre,
       );
     }
 

@@ -93,21 +93,41 @@ class MapConstants {
   /// this app migrates off raster tiles onto the native SDK.
   static String mapboxStyleUri(String styleId) => 'mapbox://styles/$styleId';
 
-  /// Builds a Mapbox raster-tiles URL for a given style id (512px @2x for crisp
-  /// labels on hi-dpi screens).
+  /// Builds a Mapbox raster-tiles URL for a given style id, at @2x for crisp
+  /// labels on hi-dpi screens.
+  ///
+  /// 256, NOT 512. The endpoint was `/tiles/512/...`, and `flutter_map`'s
+  /// TileLayer has a `tileSize` of 256: it asks for the z/x/y of a 256 grid
+  /// and is handed the imagery of a 512 one, so every tile covered four times
+  /// the ground it was drawn into. The map was legible — which is why this
+  /// survived — but it sat a whole zoom level behind the camera, with labels
+  /// at half size. The alternative fix is `tileSize: 512, zoomOffset: -1` at
+  /// each call site; asking Mapbox for the size the layer actually wants
+  /// cannot be forgotten at a new call site.
   static String mapboxTiles(String styleId) =>
-      'https://api.mapbox.com/styles/v1/$styleId/tiles/512/{z}/{x}/{y}@2x'
+      'https://api.mapbox.com/styles/v1/$styleId/tiles/256/{z}/{x}/{y}@2x'
       '?access_token=$mapboxAccessToken';
 
-  // Free fallbacks used only when no Mapbox token is configured.
+  // ── Free fallbacks, used when no Mapbox token is configured ──────────────
+  //
+  // THE "API KEY REQUIRED" MAP (2026-12-14). The street fallback was
+  // `basemaps.cartocdn.com/light_all`, and CARTO has since put its basemap
+  // CDN behind a key: every tile still returns 200 with a PNG, but the PNG is
+  // a 2KB placeholder stamped "API KEY REQUIRED — carto.com/basemaps/apikey".
+  // Because satellite comes from ArcGIS, which is still open, the symptom was
+  // precisely "satellite works, streets says API key required" — and nothing
+  // in the app logged an error, because nothing had failed.
+  //
+  // OpenStreetMap's own tiles need no key. Their usage policy does require a
+  // User-Agent identifying the app, which every TileLayer here supplies as
+  // `userAgentPackageName`; keep that in place at any new call site.
   static const String _fallbackStreet =
-      'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png';
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const String _fallbackSatellite =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-  static const String _fallbackDark =
-      'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png';
 
-  /// Active street/clean basemap (Mapbox when available, Carto otherwise).
+  /// Active street/clean basemap (Mapbox when available, OpenStreetMap
+  /// otherwise).
   static String get tileUrl =>
       hasMapboxToken ? mapboxTiles(styleStreet) : _fallbackStreet;
 
@@ -115,12 +135,30 @@ class MapConstants {
   static String get satelliteTileUrl =>
       hasMapboxToken ? mapboxTiles(styleSatellite) : _fallbackSatellite;
 
-  /// High-contrast (dark) basemap used by the accessibility toggle.
-  static String get darkTileUrl =>
-      hasMapboxToken ? mapboxTiles(styleHighContrast) : _fallbackDark;
+  // `darkTileUrl` stood here, over CARTO's `dark_all`. It had no call site in
+  // the app — the accessibility toggle it was written for is gone — and its
+  // fallback served the same "API KEY REQUIRED" placeholder as the street one
+  // did. A keyless dark raster basemap is not something to pick in passing,
+  // so rather than aim it somewhere arbitrary it is removed; bring it back
+  // with a source chosen on purpose if a high-contrast basemap returns.
 
-  /// Attribution string required by the Mapbox & OpenStreetMap terms of use.
-  static const String mapboxAttribution = '© Mapbox  © OpenStreetMap';
+  /// The credit the ACTIVE basemap's terms require.
+  ///
+  /// `mapboxAttribution`, a single '© Mapbox © OpenStreetMap' constant, stood
+  /// here. It had no call site: the two native maps let the Mapbox SDK draw
+  /// its own attribution, and the two raster maps drew none at all. That was
+  /// already a gap in the terms both Mapbox and OpenStreetMap publish; it
+  /// became a plainer one when the street fallback moved onto OSM's own
+  /// tiles, which are the ones that ask to be named.
+  ///
+  /// It also could not have been correct as a constant, because which
+  /// service a raster map is drawing depends on the build (token or not) and
+  /// on the layer toggle — and naming Mapbox over imagery served by Esri is
+  /// not attribution.
+  static String activeAttribution({required bool satellite}) {
+    if (hasMapboxToken) return '© Mapbox © OpenStreetMap';
+    return satellite ? 'Imagery © Esri' : '© OpenStreetMap contributors';
+  }
 
   // ── Monticello Villas, Brgy. Balabag, Pavia, 5001 Iloilo ──
   // Real-world coordinates sourced from OpenStreetMap for the Monticello Villas

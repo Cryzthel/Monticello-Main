@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
+import 'package:monticello_villas_app/core/widgets/map_controls.dart';
 import 'package:monticello_villas_app/features/profile/services/user_profile_service.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
 
@@ -296,6 +297,31 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
           ],
         ),
 
+        // The basemap's credit, required by whichever service is serving
+        // the tiles. Neither flutter_map surface showed one; the native
+        // maps let the Mapbox SDK draw its own.
+        Positioned(
+          left: 8,
+          bottom: 4,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: AppColors.backgroundSecondary.withValues(alpha: 0.70),
+                borderRadius: BorderRadius.circular(AppRadius.xxs),
+              ),
+              child: Text(
+                MapConstants.activeAttribution(satellite: _satellite),
+                style: _t(
+                  size: AppFontSize.micro,
+                  weight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ),
+
         // Floating overlay layer — boundary chip (top-left) and map controls
         // (top/bottom-right) are kept inside the same centered, max-width
         // column the header and announcement sheet use, so they read as one
@@ -329,21 +355,33 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                       right: 0,
                       top: widget.showReadout ? null : 12,
                       bottom: widget.showReadout ? 12 : null,
-                      child: Column(
+                      // ── THE SHARED CLUSTER, NOT A PRIVATE PAIR ────────
+                      //
+                      // This card drew its own 42px frosted discs with its
+                      // own glyphs: `planet` for satellite where every
+                      // other map draws `globeHemisphereWest`, and
+                      // `navigationArrow` for "where am I" where they draw
+                      // a crosshair — in Fill weight against their Bold,
+                      // and tooltips that named the VIEW ("Satellite view")
+                      // rather than the action. MapControlCluster exists
+                      // because these copies drift; this was the last one
+                      // still drifting.
+                      child: MapControlCluster(
                         children: [
-                          _mapButton(
+                          MapControlButton(
                             icon: _satellite
-                                ? PhosphorIconsFill.mapTrifold
-                                : PhosphorIconsFill.planet,
-                            tooltip: _satellite ? 'Street view' : 'Satellite view',
-                            onTap: () => setState(() => _satellite = !_satellite),
+                                ? MapActionIcons.toStreets
+                                : MapActionIcons.toSatellite,
+                            tooltip: _satellite
+                                ? 'Switch to Streets'
+                                : 'Switch to Satellite',
+                            onTap: () =>
+                                setState(() => _satellite = !_satellite),
                           ),
-                          const SizedBox(height: 8),
-                          _mapButton(
-                            icon: PhosphorIconsFill.navigationArrow,
-                            tooltip: 'Center on my location',
+                          MapControlButton(
+                            icon: MapActionIcons.currentLocation,
+                            tooltip: 'Recenter to my location',
                             onTap: _recenter,
-                            accent: true,
                           ),
                         ],
                       ),
@@ -384,39 +422,6 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                       weight: FontWeight.w600,
                       color: AppColors.textPrimary)),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _mapButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    bool accent = false,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Material(
-            color: AppColors.backgroundSecondary.withValues(alpha: 0.75),
-            shape: const CircleBorder(
-              side: BorderSide(color: AppColors.glassBorderLight),
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: SizedBox(
-                width: 42,
-                height: 42,
-                child: Icon(icon,
-                    size: 19,
-                    color: accent ? AppColors.primary : AppColors.textPrimary),
-              ),
-            ),
           ),
         ),
       ),
