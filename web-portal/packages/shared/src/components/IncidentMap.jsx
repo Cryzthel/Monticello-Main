@@ -8,7 +8,6 @@ import { relativeTime } from '@shared/lib/notifications'
 import MapControls from '@shared/components/MapControls'
 import { Skeleton } from '@shared/components/Skeleton'
 import { useTheme } from '@shared/theme/ThemeProvider'
-import { ROUTE_TONE_COLORS, UNIT_COLORS } from '@shared/theme/dispatchColors'
 import { BOUNDARY_STYLE, boundaryMaxBounds, containsPoint } from '@shared/lib/subdivisionBoundary'
 
 import {
@@ -1839,45 +1838,6 @@ export default function IncidentMap({
                   </div>
                 </ControlSection>
 
-                {hasUnitLayer ? (
-                  <ControlSection label="Units and routes">
-                    <div className="flex flex-col gap-2">
-                      {[
-                        ['available', 'Available', 'On duty, no call'],
-                        ['responding', 'Responding', 'Flashing — en route'],
-                        ['on_scene', 'On scene', 'Arrived, investigating'],
-                      ].map(([key, label, description]) => (
-                        <div key={key} className="flex items-start gap-2">
-                          <span
-                            className="mt-0.5 h-3 w-3 shrink-0 rounded-full ring-2 ring-white/80"
-                            style={{ backgroundColor: UNIT_COLORS[key] }}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-small font-medium leading-tight text-text-primary">{label}</p>
-                            <p className="text-small leading-tight text-text-secondary">{description}</p>
-                          </div>
-                        </div>
-                      ))}
-                      {[
-                        ['live', 'Live route — unit en route'],
-                        ['preview', 'Preview — not yet acknowledged'],
-                      ].map(([tone, label]) => (
-                        <div key={tone} className="flex items-center gap-2">
-                          <span
-                            className="h-1 w-4 shrink-0 rounded-full"
-                            // Solid swatch, no coloured halo. The glow was
-                            // decoration imitating the route's glow layer on
-                            // the canvas, where that stroke does real work
-                            // holding the line legible over satellite tiles.
-                            // In a legend it was doing none of that.
-                            style={{ backgroundColor: ROUTE_TONE_COLORS[tone] }}
-                          />
-                          <p className="text-small text-text-secondary">{label}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </ControlSection>
-                ) : null}
 
                 <ControlSection label="Pulse ring — emergency type" last>
                   <div className="flex flex-col gap-1.5">

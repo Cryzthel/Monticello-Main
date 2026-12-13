@@ -56,12 +56,15 @@ function captionFor(item) {
 /**
  * @param {object}  props
  * @param {object}  props.uploads   The `useEvidenceUploads` result.
- * @param {string}  [props.heading]
+ * @param {string}  [props.heading]  Falsy renders no header row, for a form
+ *                                   that labels its own sections.
  * @param {string}  [props.hint]    One plain line under the dropzone prompt.
  * @param {string}  [props.error]   A field-level message from the form (e.g. "add a photo").
  * @param {boolean} [props.disabled]
  * @param {string}  [props.capture] Passed to the input ("environment" opens the rear camera on phones).
  * @param {boolean} [props.autoOpen] Open the picker on mount (the composer's "Photo" quick action).
+ * @param {boolean} [props.compact]  Shorter empty dropzone, for a dialog that
+ *                                   must fit a short screen without scrolling.
  */
 export default function EvidenceUploader({
   uploads,
@@ -71,6 +74,7 @@ export default function EvidenceUploader({
   disabled = false,
   capture,
   autoOpen = false,
+  compact = false,
   inputLabel = 'Choose files to upload',
 }) {
   const { items, capacity, accept, rejected, add, remove, retry } = uploads
@@ -113,17 +117,22 @@ export default function EvidenceUploader({
 
   return (
     <div className={`rounded-xl border p-4 ${message ? 'border-danger/50' : 'border-hairline'}`}>
-      <div className="flex items-center gap-2">
-        <Images size="sm" className="shrink-0 text-brand-500" />
-        <span className="text-small font-semibold text-text-primary">{heading}</span>
-        {attached ? (
-          <StatusBadge tone="success" size="sm" className="ml-auto">
-            {items.length} attached
-          </StatusBadge>
-        ) : null}
-      </div>
+      {/* A form that numbers its own steps labels this field itself, and two
+          headings for one control is one too many: `heading={null}` drops
+          this row. */}
+      {heading ? (
+        <div className="flex items-center gap-2">
+          <Images size="sm" className="shrink-0 text-brand-500" />
+          <span className="text-small font-semibold text-text-primary">{heading}</span>
+          {attached ? (
+            <StatusBadge tone="success" size="sm" className="ml-auto">
+              {items.length} attached
+            </StatusBadge>
+          ) : null}
+        </div>
+      ) : null}
 
-      <div className="mt-3.5" {...dropProps}>
+      <div className={heading ? 'mt-3.5' : ''} {...dropProps}>
         {attached ? (
           <>
             <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
@@ -244,7 +253,9 @@ export default function EvidenceUploader({
             type="button"
             disabled={disabled}
             onClick={open}
-            className={`group flex h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed transition-[border-color,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`group flex w-full flex-col items-center justify-center rounded-xl border border-dashed transition-[border-color,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+              compact ? 'h-24' : 'h-36'
+            } ${
               message
                 ? 'border-danger/55 bg-danger/[0.03]'
                 : dragging
@@ -253,7 +264,7 @@ export default function EvidenceUploader({
             }`}
           >
             <CloudUpload
-              size={36}
+              size={compact ? 26 : 36}
               className={`transition-[transform,color] duration-200 ease-[var(--ease-out-strong)] ${
                 dragging
                   ? '-translate-y-1 scale-110 text-brand-400'

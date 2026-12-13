@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, Loader2, MapPin, MapPinOff, Navigation, ShieldCheck, Siren, X } from '@shared/icons'
-import { formatDate, formatDateTime, formatTime, zonedDayNumber } from '@shared/lib/dates'
+import { AlertTriangle, Loader2, MapPin, MapPinOff, Navigation, ShieldCheck, Siren, X } from '@shared/icons'
 import { toast, describeError } from '@shared/lib/toast'
 import { minutesWaiting } from '@shared/lib/wpda'
 import { acknowledgePanicAlert, resolvePanicAlert } from '@shared/lib/panicAlerts'
@@ -16,11 +15,21 @@ import { isOutsideBoundary } from '@shared/lib/panicGeofence'
 /** How long the exit runs; matches `.dialog-panel-out` in the shared CSS. */
 const EXIT_MS = 150
 
+/**
+ * "just now", "4m ago", "2h ago", "46d ago".
+ *
+ * The days arm is not cosmetic: without it a six-week-old alert read
+ * "1093h ago", which is a number nobody converts in their head and which
+ * looks like a bug in the clock rather than an old record. Hours stop at two
+ * days, where counting them stops being how anyone thinks about elapsed time.
+ */
 function formatAgo(createdAt) {
   const minutes = minutesWaiting(createdAt)
   if (minutes < 1) return 'just now'
   if (minutes < 60) return `${Math.round(minutes)}m ago`
-  return `${Math.round(minutes / 60)}h ago`
+  const hours = minutes / 60
+  if (hours < 48) return `${Math.round(hours)}h ago`
+  return `${Math.round(hours / 24)}d ago`
 }
 
 /**
@@ -52,9 +61,8 @@ function propertyLine(alert) {
 }
 
 /**
- * The resolution view's summary — the ONE place the alert's details are
- * printed: resident, location (address and phase/block/lot), when it was
- * raised, who answered it and when.
+ * The resolution view's summary — THREE FIELDS, and deliberately only three
+ * (2026-12-13, by request): who raised it, where they are, and who answered.
  *
  * This WAS a labelled two-column list — "RESIDENT  Maria Dela Cruz" and so on,
  * one row each on hairline dividers. It read beautifully and it defeated the
@@ -63,9 +71,17 @@ function propertyLine(alert) {
  * is what a guardhouse desk and a landscape tablet both are. Measured, not
  * guessed.
  *
- * So the labels are gone and the hierarchy is type: the resident is the
- * heading (Space Grotesk, via `type-h3`), the location sits under it in Geist
- * Sans, and the stamps plus the acknowledging officer share the last line.
+ * So the labels are gone and the hierarchy is position: the resident and the
+ * location share the first row — the heading in Space Grotesk (`type-h3`),
+ * the address beside it in Geist Sans — and the officer who answered sits in
+ * the top-right corner, labelled once. Three facts, one row, read left to
+ * right: who, where, and who is on it.
+ *
+ * The raised/answered timestamps used to be a fourth line here. They are gone
+ * from this view: the header already says how long ago the alert came in, and
+ * a guard filling in what they found does not need the clock to the minute —
+ * the server stamps the resolution itself. The full history is on the SOS
+ * record, which is where a time is read back from.
  *
  * ── AND IT IS PRINTED ONCE (2026-12-13, by request) ───────────────────────
  * The dialog header used to repeat the resident's name under the title and
@@ -74,60 +90,33 @@ function propertyLine(alert) {
  * The header now carries only the title and the alert's age; everything about
  * WHO and WHERE lives here, on one divider, in no box at all.
  */
-function sameZonedDay(a, b) {
-  const left = zonedDayNumber(a)
-  const right = zonedDayNumber(b)
-  return Number.isFinite(left) && left === right
-}
-
-function ResolveSummary({ alert, onDirections }) {
+function ResolveSummary({ alert }) {
   const property = propertyLine(alert)
   return (
-    <div className="space-y-1 border-b border-zinc-800/60 pb-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="type-h3 min-w-0 truncate text-zinc-100">{alert.residentName}</h3>
-        {/* The acknowledging officer can still get directions after
-            acknowledging from the feed — a location tool, not a stage action. */}
-        {onDirections ? (
-          <button
-            type="button"
-            onClick={onDirections}
-            className="inline-flex shrink-0 items-center gap-1 text-small font-medium text-zinc-400 transition-colors duration-150 hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
-          >
-            <Navigation size={12} aria-hidden="true" />
-            Directions
-          </button>
-        ) : null}
+    <div className="flex items-start justify-between gap-4 border-b border-zinc-800/60 pb-4">
+      {/* WHO AND WHERE, ON ONE ROW. `flex-wrap` rather than a fixed pair:
+          at 512px a long street name plus a long resident name will not sit
+          on one line, and a truncated address is worse than a wrapped one
+          when it is what an officer navigates by. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="type-h3 text-zinc-100">{alert.residentName}</h3>
+        <p className="flex min-w-0 items-baseline gap-1.5 text-body text-zinc-300">
+          <MapPin size={14} className="shrink-0 translate-y-0.5 text-zinc-500" aria-hidden="true" />
+          <span className="min-w-0">{alert.address}</span>
+        </p>
+        {/* The structured fields only when the address does not already say
+            them (see propertyLine). */}
+        {property ? <span className="font-mono text-small text-zinc-500">{property}</span> : null}
       </div>
-      <p className="flex items-start gap-1.5 text-body text-zinc-300">
-        <MapPin size={14} className="mt-0.5 shrink-0 text-zinc-500" aria-hidden="true" />
-        <span className="min-w-0">
-          {alert.address}
-          {property ? <span className="mt-0.5 block font-mono text-small text-zinc-500">{property}</span> : null}
-        </span>
-      </p>
-      {/* Both stamps in the admin-set zone, like every other displayed date in
-          either console — never the browser's. */}
-      {/* One line, and it has to stay one line: a second line here was what
-          put this view back into scroll. Times first, the date once at the
-          end — unless the answer landed on another day, which is rare enough
-          to be worth the wrap when it happens. The officer who answered
-          closes the line, which is where the emerald chip used to be. */}
-      <p className="font-mono text-small text-zinc-500">
-        Raised {formatTime(alert.createdAt)}
-        {alert.acknowledgedAt
-          ? sameZonedDay(alert.createdAt, alert.acknowledgedAt)
-            ? ` · answered ${formatTime(alert.acknowledgedAt)}`
-            : ` · answered ${formatDateTime(alert.acknowledgedAt)}`
-          : ''}
-        {` · ${formatDate(alert.createdAt)}`}
-        {alert.acknowledgedByName ? (
-          <>
-            {' · '}
-            <span className="text-emerald-400">{alert.acknowledgedByName}</span>
-          </>
-        ) : null}
-      </p>
+
+      {/* WHO ANSWERED — top-right, labelled once. Emerald is the one accent
+          on this block: it is the field that says the call has an officer. */}
+      {alert.acknowledgedByName ? (
+        <p className="min-w-0 shrink-0 text-right">
+          <span className="block text-small text-zinc-500">Responding</span>
+          <span className="block truncate text-small font-medium text-emerald-400">{alert.acknowledgedByName}</span>
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -166,6 +155,20 @@ function ResolveSummary({ alert, onDirections }) {
  * The details view is what an UNANSWERED alert opens to, because its actions
  * are Respond and Acknowledge, and a form whose write `firestore.rules` would
  * refuse has no business being on screen.
+ *
+ * ── TWO VIEWS, EACH ENTERED FROM THE LIST (2026-12-13, by request) ────────
+ *
+ *   alerts list ──row──▶ details ──Back/close──▶ alerts list
+ *   alerts list ──Confirm to resolve──▶ resolve ──Back──▶ alerts list
+ *
+ * `intent` chooses which view the dialog opens on and nothing switches
+ * between them afterwards: Back on the resolution view returns to the
+ * acknowledged reports, not to the alert's details. The details view
+ * therefore carries no "Confirm to resolve" button — the list is where that
+ * press lives, and a second copy of it here was a duplicate trigger.
+ *
+ * The two never share a scroll: the resolution form is not appended below the
+ * alert details anywhere, and neither view scrolls on a guardhouse screen.
  *
  * ── WHICH VIEW IS THE CALLER'S DECISION, NOT THE DOCUMENT'S ───────────────
  * `intent` says what the officer pressed — "Confirm to resolve" or anything
@@ -300,6 +303,38 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
 
   const submitting = busy === 'resolve'
 
+  /**
+   * The submit gate: an SOS resolution needs WRITTEN NOTES AND EVIDENCE
+   * (2026-12-13, by request — evidence joined notes as required).
+   *
+   * Notes are checked on the TRIMMED value, because a box holding three
+   * spaces is an empty record with extra steps. Evidence is counted from the
+   * UPLOADED urls, not from the tiles on screen: a file still compressing or
+   * still in flight is not evidence yet, and a failed one never will be. So
+   * `photoUrls`/`videoUrls`, which the hook only fills once storage has the
+   * object — the same test the incident resolve modal makes.
+   *
+   * Either kind counts. The field is photo AND video evidence, and an
+   * officer who filmed a scene has not documented it less than one who
+   * photographed it.
+   *
+   * The button is disabled rather than allowed-then-rejected, and what is
+   * missing is named under it: a control that does nothing when pressed and
+   * says nothing about why is the worst of the three options.
+   */
+  const notesOk = notes.trim().length > 0
+  const evidenceOk = photos.photoUrls.length + photos.videoUrls.length > 0
+  const missing = [
+    !notesOk && 'resolution notes',
+    !evidenceOk && 'a photo or video',
+    photos.failed && 'the failed upload retried or removed',
+  ].filter(Boolean)
+  const blocked = Boolean(busy) || photos.busy || missing.length > 0
+
+  // The footer holds an action on the resolve view and on an UNANSWERED
+  // alert; an answered one has none, and then only a notice can keep it.
+  const footerHasContent = resolving || !acknowledged || Boolean(notice)
+
   return (
     <div className={`fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-4 ${closing ? 'pointer-events-none' : ''}`}>
       <div
@@ -313,35 +348,43 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
         role="dialog"
         aria-modal="true"
         aria-label={`Panic alert from ${alert.residentName}`}
-        className={`dark ${closing ? 'dialog-panel-out' : 'dialog-panel'} relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-950 text-zinc-100 shadow-2xl`}
+        /* The resolution view is a PAGE, not a dialog squeezed into a
+           phone's width: wider, so the summary, the notes and the evidence
+           grid each get a full line and the whole flow fits a guardhouse
+           screen without scrolling. The alert view stays narrow — it is a
+           handful of facts and one action. */
+        className={`dark ${closing ? 'dialog-panel-out' : 'dialog-panel'} relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-950 text-zinc-100 shadow-2xl ${
+          resolving ? 'max-w-lg' : 'max-w-md'
+        }`}
       >
         {/* ══ STICKY HEADER ══ */}
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/80 px-6 py-5 backdrop-blur-xl">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/80 px-6 py-4 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-3">
-            <span
-              className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                resolving
-                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                  : 'border-red-500/20 bg-red-500/10 text-red-400'
-              }`}
-            >
-              {/* Pulses only while nobody has answered — a live alarm, not a record. */}
-              {!acknowledged ? (
-                <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-xl bg-red-500/20 motion-reduce:hidden" />
-              ) : null}
-              {resolving ? (
-                <CheckCircle2 size={20} className="relative" aria-hidden="true" />
-              ) : (
+            {/* NO LEADING ICON ON THE RESOLVE VIEW (2026-12-13, by request):
+                the title sits on its own, as plain type. The siren badge
+                stays on the details view, where it is not decoration — it
+                pulses while an alarm is unanswered and stops when it is
+                not. */}
+            {resolving ? null : (
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10 text-red-400">
+                {!acknowledged ? (
+                  <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-xl bg-red-500/20 motion-reduce:hidden" />
+                ) : null}
                 <Siren size={20} className="relative" aria-hidden="true" />
-              )}
-            </span>
+              </span>
+            )}
             <div className="min-w-0">
               <h2 className="type-h3 text-zinc-100">{resolving ? 'Confirm to resolve' : 'Panic alert'}</h2>
               {/* The age and nothing else. The resident, the address and the
                   acknowledgement are the summary below — printed once. */}
-              <p className="flex items-center gap-1.5 font-mono text-small text-zinc-400">
-                <Clock size={12} aria-hidden="true" />
-                {formatAgo(alert.createdAt)} · {acknowledged ? 'Responding' : 'Active emergency'}
+              {/* On the resolve view this is the age ALONE — the summary
+                  below names the responding officer, and saying "Responding"
+                  here as well printed the same word twice. The details view
+                  keeps the state, where it is the only thing saying it. */}
+              <p className="font-mono text-small text-zinc-400">
+                {resolving
+                  ? formatAgo(alert.createdAt)
+                  : `${formatAgo(alert.createdAt)} · ${acknowledged ? 'Responding' : 'Active emergency'}`}
               </p>
             </div>
           </div>
@@ -356,7 +399,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
         </header>
 
         {/* ══ BODY — ONE STEP AT A TIME ══ */}
-        <div className="custom-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
+        <div className="custom-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-4">
           {resolving ? (
             /* ══ CONFIRM TO RESOLVE ══
                Summary on a divider, then the record the officer is here to
@@ -364,33 +407,42 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
                container, and a box inside a box inside a modal was three
                frames deep for two inputs. */
             <div className="step-enter space-y-4">
-              <ResolveSummary
-                alert={alert}
-                onDirections={mine && canNavigate && !responding ? () => onRespond?.(alert) : null}
-              />
+              <ResolveSummary alert={alert} />
 
               <div className="space-y-4">
                 <div className="space-y-2">
-                  {/* "Notes", matching the incident resolve modal. This read
-                      "What happened?", which named the same field differently
-                      on the two surfaces an officer closes a call from.
-                      OPTIONAL HERE, AND DELIBERATELY SO: an incident resolve
-                      demands notes and a photo, but an SOS is a person in
-                      trouble, and a console that refuses to close one until
+                  {/* "Notes", matching the incident resolve modal, and
+                      REQUIRED since 2026-12-13 by request.
+                      It was optional, deliberately: an SOS is a person in
+                      trouble, and a console that will not close one until
                       the officer has written a paragraph is choosing a tidy
-                      record over an answered emergency. */}
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="sos-resolution-notes" className="text-small font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                      Notes
+                      record over an answered emergency. The estate has
+                      decided the opposite — an SOS resolution is now a
+                      written record or it is not a resolution, and since
+                      the same day a photographed or filmed one too. Note
+                      what that costs: an officer who cannot type, or whose
+                      camera or connection will not cooperate, cannot close
+                      the call at all, and the alert stays open until they
+                      can. That is the trade the estate chose — a complete
+                      record over a closable one. */}
+                  {/* STEP LABELS — the same shape for both fields, so the
+                      view reads top to bottom as: this is the call, write
+                      what happened, attach the proof, submit. */}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <label htmlFor="sos-resolution-notes" className="flex min-w-0 items-baseline gap-2">
+                      <span className="font-mono text-small font-semibold text-zinc-500">1</span>
+                      <span className="font-heading truncate text-body font-bold text-zinc-200">Notes</span>
                     </label>
-                    <span className="text-small text-zinc-500">Optional</span>
+                    <span className="shrink-0 text-small text-zinc-500">Required</span>
                   </div>
                   <textarea
                     id="sos-resolution-notes"
-                    rows={3}
+                    rows={2}
                     value={notes}
                     disabled={submitting}
                     onChange={(event) => setNotes(event.target.value.slice(0, RESOLUTION_NOTES_MAX))}
+                    required
+                    aria-required="true"
                     placeholder="What was found, what was done, and the state it was left in."
                     className="w-full resize-none rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3 text-body text-zinc-200 placeholder-zinc-500 transition-colors duration-150 focus:border-zinc-600 focus:outline-none disabled:opacity-60"
                   />
@@ -398,12 +450,22 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
 
                 {/* Tagged, not burned in: the server's resolution time is the
                     stamp, rendered over the photo wherever it is shown. */}
-                <EvidenceUploader
-                  uploads={photos}
-                  heading="Photo & video proof"
-                  disabled={submitting}
-                  inputLabel="Add photo or video proof"
-                />
+                <div className="space-y-2">
+                  <p className="flex items-baseline justify-between gap-3">
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="font-mono text-small font-semibold text-zinc-500">2</span>
+                      <span className="font-heading text-body font-bold text-zinc-200">Photo &amp; video evidence</span>
+                    </span>
+                    <span className="shrink-0 text-small text-zinc-500">Required</span>
+                  </p>
+                  <EvidenceUploader
+                    uploads={photos}
+                    heading={null}
+                    compact
+                    disabled={submitting}
+                    inputLabel="Add photo or video proof"
+                  />
+                </div>
               </div>
             </div>
           ) : (
@@ -432,6 +494,18 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
               <p className="mt-0.5 flex items-center gap-1.5 text-small text-zinc-400">
                 <MapPin size={14} className="shrink-0 text-zinc-500" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{alert.address}</span>
+                {/* A location tool, not a stage action: the officer who
+                    acknowledged can still get directions from here. */}
+                {mine && canNavigate && !responding ? (
+                  <button
+                    type="button"
+                    onClick={() => onRespond?.(alert)}
+                    className="inline-flex shrink-0 items-center gap-1 text-small font-medium text-zinc-300 transition-colors duration-150 hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
+                  >
+                    <Navigation size={12} aria-hidden="true" />
+                    Directions
+                  </button>
+                ) : null}
               </p>
               {propertyLine(alert) ? (
                 <p className="mt-0.5 pl-[19px] font-mono text-small text-zinc-500">{propertyLine(alert)}</p>
@@ -452,7 +526,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
               resolving it is a separate press, on the SOS panel, later. */}
           <p className="text-small leading-relaxed text-zinc-500">
             {acknowledged
-              ? 'This SOS has been answered. Close it with Confirm to resolve, on the SOS panel.'
+              ? 'This SOS has been answered. Close it with Confirm to resolve, on the alerts list.'
               : canNavigate
                 ? 'Respond to acknowledge this SOS and start navigation. Resolving it is the next step, once Security has acknowledged.'
                 : 'This SOS has no GPS fix — go by the address above. Acknowledge it so every console knows it is being handled.'}
@@ -461,8 +535,21 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
           )}
         </div>
 
-        {/* ══ STICKY FOOTER — the ONE action for this state ══ */}
+        {/* ══ STICKY FOOTER — the ONE action for this state ══
+            Rendered only when it HAS something. An acknowledged alert's
+            details view has no action left (its resolution is reached from
+            the alerts list), and an empty bar with a top border and padding
+            is a strip of furniture that says nothing. */}
+        {footerHasContent ? (
         <footer className="flex shrink-0 flex-col gap-2.5 border-t border-zinc-800/80 bg-zinc-950/80 px-6 py-4 backdrop-blur-xl">
+          {/* Why the button will not press — named, not implied. Not while an
+              upload is still running or a submit is in flight: the button's
+              own label says that, and two messages about one control
+              disagree the moment one of them lags. */}
+          {resolving && missing.length > 0 && !photos.busy && !submitting ? (
+            <p className="text-small leading-snug text-zinc-500">Still needs {missing.join(' and ')}.</p>
+          ) : null}
+
           {notice ? (
             <p
               role="status"
@@ -478,19 +565,20 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
           ) : null}
 
           {resolving ? (
+            /* ONE control (2026-12-13, by request): submit. Back is gone —
+               the X in the header is this view's way out, and a second
+               leave-without-saving control beside the only action that saves
+               was a choice nobody needed to be offered twice. */
             <button
               type="button"
-              disabled={Boolean(busy) || photos.busy || photos.failed}
+              disabled={blocked}
+              aria-disabled={blocked}
               onClick={() =>
                 run('resolve', () => resolvePanicAlert(alert.id, { notes, photoUrls: photos.photoUrls, videoUrls: photos.videoUrls, videoMeta: photos.videoMeta }), 'SOS alert resolved', () => onClose?.())
               }
               className="flex w-full items-center justify-center gap-2 rounded-full bg-zinc-100 py-2.5 text-small font-semibold text-zinc-950 shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting || photos.busy ? (
-                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 size={16} aria-hidden="true" />
-              )}
+              {submitting || photos.busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
               {submitting
                 ? 'Submitting…'
                 : photos.busy
@@ -499,7 +587,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
                     ? 'Retry or remove the failed file'
                     : 'Submit & confirm resolve'}
             </button>
-          ) : canNavigate ? (
+          ) : acknowledged ? null : canNavigate ? (
             <button
               type="button"
               disabled={Boolean(busy)}
@@ -509,7 +597,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
               <Navigation size={16} aria-hidden="true" />
               Respond to SOS
             </button>
-          ) : acknowledged ? null : (
+          ) : (
             <button
               type="button"
               disabled={Boolean(busy)}
@@ -521,6 +609,7 @@ function PanicResolutionPanel({ alert, closing, onClose, onRespond, respondingId
             </button>
           )}
         </footer>
+        ) : null}
       </section>
     </div>
   )

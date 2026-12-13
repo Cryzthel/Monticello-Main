@@ -1,6 +1,6 @@
 import { toast } from '@shared/lib/toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, CheckCircle2, ChevronDown, Loader2, MapPin, Volume2, VolumeX } from '@shared/icons'
+import { ChevronDown, Loader2, MapPin, Volume2, VolumeX } from '@shared/icons'
 import { useLivePanicAlerts } from '@/components/PanicAlertProvider'
 import { acknowledgePanicAlert } from '@shared/lib/panicAlerts'
 import { settleWrite } from '@shared/lib/writeSync'
@@ -23,8 +23,6 @@ import { distanceMeters, formatDistance } from '@/lib/directions'
  *   │ ──────────────────────────────────────────────────────────────────  │
  *   │ RESPONDING · 12                                                    │
  *   │   … Responding · 120 m away · River Santos                         │
- *   ├────────────────────────────────────────────────────────────────────┤
- *   │ (             Confirm to resolve             )   ← pinned footer   │
  *   └────────────────────────────────────────────────────────────────────┘
  *
  * ── NO PILLS, NO CARD FRAMES (2026-12-13, by request) ──────────────────────
@@ -34,11 +32,17 @@ import { distanceMeters, formatDistance } from '@/lib/directions'
  * hairline dividers now: the state carries the colour it used to get from its
  * capsule, and the row's separation comes from the divider under it.
  *
- * ── THE RESOLUTION IS PINNED, NOT SCROLLED TO ──────────────────────────────
- * "Confirm to resolve" also sits in a footer bar outside the scroller, on the
- * call this console is closest to owning (see `primary`), so an officer with
- * eleven alerts above it never scrolls to reach the one they came to finish.
- * It opens the resolution form directly — there is no step in between.
+ * ── ONE TRIGGER, ON THE ROW IT BELONGS TO (2026-12-13, by request) ─────────
+ * A responding row carries "Confirm to resolve" and that is the only way into
+ * the resolution view from here. There WAS a pinned bar at the foot of this
+ * column carrying the same label for whichever call this console was closest
+ * to owning; with every responding row already offering it, the bar was the
+ * same trigger twice on one screen, and the larger of the two.
+ *
+ * What the bar bought was reach: it sat outside the scroller, so it was on
+ * screen whatever the feed was scrolled to. That is given up here. If a long
+ * queue ever puts the row an officer wants below the fold, the bar is the
+ * thing to bring back — not a second copy of the button somewhere else.
  *
  * ── LIVE, AND NOT A SECOND SOURCE OF TRUTH ─────────────────────────────────
  * It reads `useLivePanicAlerts`, the one `onSnapshot` the provider owns. The
@@ -135,9 +139,6 @@ function Dot() {
   )
 }
 
-const secondaryButton =
-  'inline-flex min-h-[44px] items-center justify-center rounded-full border border-hairline bg-tint/[0.04] py-2 text-small font-medium text-text-primary transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-tint/[0.09] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0 dark:border-zinc-700/60 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'
-
 /**
  * One alert. The row is a container, not a button: the identity block opens
  * the alert and the actions are its siblings. A <button> inside a <button> is
@@ -153,7 +154,7 @@ function AlertRow({ alert, origin, now, fresh, busy, onOpen, onAcknowledge, onRe
 
   return (
     <li
-      className={`border-b border-hairline px-1 pb-4 last:border-0 last:pb-1 dark:border-zinc-800/60 ${
+      className={`border-b border-hairline pb-4 last:border-0 last:pb-1 dark:border-zinc-800/60 ${
         fresh ? 'motion-safe:animate-[sosArrive_2.4s_ease-out]' : ''
       }`}
     >
@@ -207,10 +208,13 @@ function AlertRow({ alert, origin, now, fresh, busy, onOpen, onAcknowledge, onRe
         ) : null}
       </p>
 
-      {/* ── WHAT TO DO ── Acknowledge only while unattended. Confirm to
-          resolve opens the resolution form itself — notes and proof — with no
-          step in between. */}
-      <div className={waiting ? 'mt-3 grid grid-cols-2 gap-1.5' : 'mt-0.5'}>
+      {/* ── WHAT TO DO ── One action per row.
+          NO "Details" BUTTON (2026-12-13, by request): who, where and how
+          long are already printed on the row above it, so the button bought
+          a second copy of what the reader had just read. The row itself still
+          opens the alert — the name and address are the control — so nothing
+          became unreachable; only the duplicate affordance is gone. */}
+      <div className={waiting ? 'mt-3' : 'mt-0.5'}>
         {waiting ? (
           <>
             <button
@@ -218,7 +222,7 @@ function AlertRow({ alert, origin, now, fresh, busy, onOpen, onAcknowledge, onRe
               onClick={() => onAcknowledge(alert)}
               disabled={busy}
               aria-busy={busy || undefined}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--color-cta)] py-2 text-small font-medium text-[var(--color-cta-fg)] shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--color-cta-hover)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[var(--color-cta)] py-2 text-small font-medium text-[var(--color-cta-fg)] shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--color-cta-hover)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0"
             >
               {busy ? (
                 <>
@@ -229,30 +233,24 @@ function AlertRow({ alert, origin, now, fresh, busy, onOpen, onAcknowledge, onRe
                 'Acknowledge'
               )}
             </button>
-            <button
-              type="button"
-              onClick={() => onOpen(alert)}
-              disabled={busy}
-              aria-label={`Details of the alert from ${alert.residentName}`}
-              className={secondaryButton}
-            >
-              Details
-            </button>
           </>
         ) : (
-          /* A text action, not a second framed button: the pinned footer
-             already carries this press at full width for the call this
-             console owns, and two identical buttons one above the other read
-             as two different things. This one is how a dispatcher reaches
-             SOMEBODY ELSE'S response. */
+          /* A FRAMED BUTTON, not a text link (2026-12-13, by request).
+             It was bare text while a pinned bar below carried the same press
+             at full width, so the link only had to be a quiet second way in.
+             With the bar gone this is the ONLY way into the resolution view,
+             and unframed bold text sitting under a row of metadata reads as
+             a heading — the one thing a control must never look like.
+             Outlined rather than filled: Acknowledge, on an unanswered
+             alarm, is the filled CTA, and nothing on a call already answered
+             should compete with it. */
           <button
             type="button"
             onClick={() => onResolve(alert)}
             aria-label={`Confirm to resolve the alert from ${alert.residentName}`}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg text-small font-semibold text-text-primary underline-offset-4 transition-colors duration-150 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0"
+            className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-hairline bg-tint/[0.04] py-2 text-small font-medium text-text-primary transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-tint/[0.09] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0 dark:border-zinc-700/60 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             Confirm to resolve
-            <ArrowRight size={13} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -306,22 +304,6 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, onResolveAlert, mute
     ]
   }, [alerts])
 
-  /**
-   * The call the pinned footer acts on: the newest alert THIS console
-   * acknowledged, and failing that the newest alert anybody is responding to.
-   *
-   * Deliberately not "whichever is on top": an officer driving to the call
-   * they answered is the one who needs the resolve form within reach, and a
-   * dispatcher watching somebody else's response still gets the row's own
-   * button. Null while every alert is unanswered — there is nothing to
-   * resolve until one is acknowledged, and the footer is absent rather than
-   * disabled.
-   */
-  const primary = useMemo(() => {
-    const responding = alerts.filter((alert) => alert.status !== 'active').sort(byNewest)
-    return responding.find((alert) => alert.acknowledgedBy && alert.acknowledgedBy === user?.uid) ?? responding[0] ?? null
-  }, [alerts, user?.uid])
-
   // No emergencies: no column at all, so the map is full-bleed in the state
   // the console is in almost all of the time. Hooks above still run, so the
   // arrival tracker sees the first SOS of a quiet night.
@@ -337,7 +319,7 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, onResolveAlert, mute
         open ? 'max-h-[45vh] lg:max-h-none' : ''
       }`}
     >
-      <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-base-900/80 px-5 py-3.5 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
+      <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-base-900/80 px-4 py-3.5 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="relative flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
             {unattended ? <span className="absolute h-4 w-4 animate-ping rounded-full bg-danger/40" /> : null}
@@ -388,19 +370,19 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, onResolveAlert, mute
       </header>
 
       {muted ? (
-        <p className="shrink-0 border-b border-hairline bg-warning/10 px-5 py-2 text-small leading-snug text-warning dark:border-zinc-800/80">
+        <p className="shrink-0 border-b border-hairline bg-warning/10 px-4 py-2 text-small leading-snug text-warning dark:border-zinc-800/80">
           Siren muted. These alerts are still open and still unresolved.
         </p>
       ) : null}
 
       <div
         id="sos-feed"
-        className={`custom-scrollbar drawer-scroll min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3.5 lg:flex ${open ? 'flex' : 'hidden'}`}
+        className={`custom-scrollbar drawer-scroll min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-3.5 lg:flex ${open ? 'flex' : 'hidden'}`}
       >
         {groups.map((group) =>
           group.items.length ? (
             <section key={group.key} aria-label={group.title}>
-              <h3 className={`mb-2 px-1 font-mono text-small font-semibold uppercase tracking-widest ${group.ink}`}>
+              <h3 className={`mb-2.5 font-mono text-small font-semibold uppercase tracking-widest ${group.ink}`}>
                 {group.title} · {group.items.length}
               </h3>
               <ul className="flex flex-col">
@@ -422,25 +404,6 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, onResolveAlert, mute
           ) : null,
         )}
       </div>
-
-      {/* ══ PINNED FOOTER ══ Outside the scroller, so it is on screen whatever
-          the feed is scrolled to — and, below `lg`, even while the list itself
-          is collapsed. One press opens the notes and the proof. */}
-      {primary ? (
-        <div className="shrink-0 border-t border-hairline bg-base-900/90 px-3.5 py-3 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/90">
-          <button
-            type="button"
-            onClick={() => onResolveAlert?.(primary)}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--color-cta)] py-2.5 text-small font-semibold text-[var(--color-cta-fg)] shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--color-cta-hover)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <CheckCircle2 size={16} aria-hidden="true" />
-            Confirm to resolve
-          </button>
-          <p className="mt-1.5 truncate text-center text-small text-text-muted">
-            {primary.residentName} · {primary.address}
-          </p>
-        </div>
-      ) : null}
     </aside>
   )
 }
