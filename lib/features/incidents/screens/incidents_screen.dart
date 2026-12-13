@@ -18,7 +18,7 @@ import 'package:monticello_villas_app/core/widgets/refresh_shell.dart';
 import 'package:monticello_villas_app/core/widgets/shared_widgets.dart';
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -540,7 +540,7 @@ class _DeletingCard extends StatelessWidget {
                               ? 'Couldn\'t delete — the report is still here.'
                               : 'Deleting report…',
                           style: _t(
-                            size: 11.5,
+                            size: AppFontSize.micro,
                             weight: FontWeight.w600,
                             color: failed
                                 ? AppColors.danger
@@ -631,7 +631,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               filtering ? 'Nothing In This Tab' : 'No Reports Found',
-              style: _t(size: 16, weight: FontWeight.w700),
+              style: _t(size: AppFontSize.headline, weight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
@@ -639,7 +639,7 @@ class _EmptyState extends StatelessWidget {
                   'Reports you file will appear here with live status tracking.',
               textAlign: TextAlign.center,
               style: _t(
-                  size: 13.5, color: AppColors.textSecondary, height: 1.5),
+                  size: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.5),
             ),
             // The "File a Report" call to action that used to close this empty
             // state has been removed for the same reason as the header pill —

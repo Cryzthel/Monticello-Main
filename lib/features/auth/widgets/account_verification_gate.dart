@@ -185,7 +185,7 @@ class _GateLoadingScreenState extends State<_GateLoadingScreen> {
               Text(
                 'Checking your account',
                 style: sfPro(
-                  fontSize: 17,
+                  fontSize: AppFontSize.headline,
                   fontWeight: FontWeight.w700,
                   color: AppColors.onGlassPrimary,
                 ),
@@ -195,7 +195,7 @@ class _GateLoadingScreenState extends State<_GateLoadingScreen> {
                 'Confirming your verification status with the HOA office.',
                 textAlign: TextAlign.center,
                 style: sfPro(
-                  fontSize: 13.5,
+                  fontSize: AppFontSize.footnote,
                   height: 1.45,
                   color: AppColors.onGlassSecondary,
                 ),
@@ -258,7 +258,7 @@ class _GateUnavailableScreen extends StatelessWidget {
                 Text(
                   title,
                   style: sfPro(
-                    fontSize: 21,
+                    fontSize: AppFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onGlassPrimary,
                   ),
@@ -267,7 +267,7 @@ class _GateUnavailableScreen extends StatelessWidget {
                 Text(
                   message,
                   style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     height: 1.5,
                     color: AppColors.onGlassSecondary,
                   ),
@@ -277,7 +277,7 @@ class _GateUnavailableScreen extends StatelessWidget {
                   Text(
                     '$error',
                     style: sfPro(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.micro,
                       height: 1.4,
                       color: AppColors.onGlassSecondary,
                     ),
@@ -300,7 +300,7 @@ class _GateUnavailableScreen extends StatelessWidget {
                         child: Text(
                           'Try again',
                           style: sfPro(
-                            fontSize: 14.5,
+                            fontSize: AppFontSize.body,
                             fontWeight: FontWeight.w600,
                             color: AppColors.accentPrimary,
                           ),
@@ -330,7 +330,7 @@ class _GateUnavailableScreen extends StatelessWidget {
                         child: Text(
                           'Sign out',
                           style: sfPro(
-                            fontSize: 14.5,
+                            fontSize: AppFontSize.body,
                             fontWeight: FontWeight.w600,
                             color: AppColors.onGlassPrimary,
                           ),
@@ -395,7 +395,7 @@ class _AccountReviewScreen extends StatelessWidget {
                       ? 'Application Not Approved'
                       : 'Account Pending Verification',
                   style: sfPro(
-                    fontSize: 21,
+                    fontSize: AppFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onGlassPrimary,
                   ),
@@ -409,7 +409,7 @@ class _AccountReviewScreen extends StatelessWidget {
                           'This screen updates automatically once approved — '
                           'no need to restart the app.',
                   style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     height: 1.5,
                     color: AppColors.onGlassSecondary,
                   ),
@@ -438,7 +438,7 @@ class _AccountReviewScreen extends StatelessWidget {
                             Text(
                               'Reason',
                               style: sfPro(
-                                fontSize: 11,
+                                fontSize: AppFontSize.micro,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.danger,
                               ),
@@ -447,7 +447,7 @@ class _AccountReviewScreen extends StatelessWidget {
                             Text(
                               reason,
                               style: sfPro(
-                                fontSize: 13.5,
+                                fontSize: AppFontSize.footnote,
                                 height: 1.45,
                                 color: AppColors.onGlassPrimary,
                               ),
@@ -461,7 +461,7 @@ class _AccountReviewScreen extends StatelessWidget {
                   Text(
                     'Contact the HOA office to correct your details and re-apply.',
                     style: sfPro(
-                      fontSize: 12.5,
+                      fontSize: AppFontSize.caption,
                       color: AppColors.onGlassSecondary,
                     ),
                   ),
@@ -482,7 +482,7 @@ class _AccountReviewScreen extends StatelessWidget {
                     child: Text(
                       'Sign out',
                       style: sfPro(
-                        fontSize: 14.5,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w600,
                         color: AppColors.onGlassPrimary,
                       ),

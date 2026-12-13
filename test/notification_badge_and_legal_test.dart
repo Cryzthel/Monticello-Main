@@ -52,16 +52,40 @@ void main() {
   });
 
   group('legal documents', () {
-    testWidgets('the intro is a card, every section follows, no key points', (tester) async {
+    testWidgets('every clause is there, and nothing is wrapped in a box',
+        (tester) async {
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: LegalDocumentBody(document: termsAndConditions, showTitle: false)),
+          body: SingleChildScrollView(
+              child: LegalDocumentBody(
+                  document: termsAndConditions, showTitle: false)),
         ),
       ));
       expect(find.text('Key points'), findsNothing);
-      expect(find.text(termsAndConditions.intro!), findsOneWidget);
+      // The welcome panel, and the "Please read carefully" label over it, are
+      // gone with the `intro` field itself (2026-12-13): the document opens on
+      // its first clause.
+      expect(find.textContaining('Welcome to the Monticello Villas'),
+          findsNothing);
+      expect(find.text('Please read carefully'), findsNothing);
       for (final section in termsAndConditions.sections) {
         expect(find.text(section.heading), findsOneWidget);
+      }
+      // No clause sits in a container of its own any more. The only decorated
+      // thing left in the body is the bullet dot, which is a circle rather
+      // than a box around text — so a bordered or rounded surface coming back
+      // in here fails this.
+      final decorations = tester
+          .widgetList<DecoratedBox>(find.descendant(
+              of: find.byType(LegalDocumentBody),
+              matching: find.byType(DecoratedBox)))
+          .map((w) => w.decoration)
+          .whereType<BoxDecoration>();
+      for (final d in decorations) {
+        expect(d.border, isNull,
+            reason: 'a bordered container came back into the legal body');
+        expect(d.shape, BoxShape.circle,
+            reason: 'the only decoration left should be a bullet dot');
       }
       expect(tester.takeException(), isNull);
     });

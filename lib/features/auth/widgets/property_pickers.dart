@@ -20,11 +20,178 @@ import 'package:monticello_villas_app/features/auth/widgets/auth_controls.dart';
 // ── ONE CONTROL FOR ALL THREE ────────────────────────────────────────────────
 // Phase was a row of four pill tiles and Block / Lot were two text capsules
 // below it: two shapes, two radii, two type treatments for three answers to
-// the same question. They are now three identical selector cards in one
-// three-column row, read left to right the way the address is said aloud.
+// the same question. Then they became three identical outlined capsules, each
+// with its own floating label, sitting in a row with 10pt gaps.
+//
+// ── AND NOW ONE CONTROL, LITERALLY (2026-12-13) ──────────────────────────────
+// Three capsules in a row was three objects where the resident is giving ONE
+// answer: an address. The gaps and the three separate outlines were the only
+// thing on the form drawing attention to a division the resident does not care
+// about, and each capsule's floating label had to animate out of the way of
+// its own value — so a filled row showed three labels in three places at two
+// different sizes, and a half-filled one showed them at both.
+//
+// [PropertySelectorGroup] is a single panel — one outline, one radius, one
+// fill — divided by two hairlines into three segments, read left to right the
+// way the address is said aloud. Each segment states its name ONCE, above,
+// permanently, in the same place whether it is empty or filled; the answer
+// sits under it at [AppFontSize.title], the largest thing in the group,
+// because the answer is what the resident came to give and what they check
+// before they submit.
+//
+// What that buys, concretely:
+//   * the labels stop moving — nothing animates on selection but the value
+//     and the segment's own state colour;
+//   * the three answers sit on one baseline, so "Phase 3 Block 1 Lot 42"
+//     reads as an address rather than as three filled-in fields;
+//   * the segment waiting for input is TINTED (see `_Segment`), which turns
+//     "which of these do I do next" from something to work out into
+//     something to look at;
+//   * ~20pt of width that was gaps and duplicate borders goes back to the
+//     numbers, which is what decides whether Lot 111 fits on a 360pt phone.
 
-/// A Phase, Block or Lot selector card: the name above, the choice below, and
-/// a sheet of real numbers behind it.
+/// The whole "Property" control: Phase, Block and Lot as three segments of one
+/// panel, each opening a sheet of real numbers.
+///
+/// Dependent by design — Block needs a Phase, Lot needs a Block — and the
+/// control says so without a word of instruction: a segment with nothing to
+/// offer yet is dimmed and carries no chevron, the next one to fill is tinted,
+/// and the ones already answered are plain. Tapping a dimmed segment still
+/// answers, with the sentence its `disabledHint` gives.
+class PropertySelectorGroup extends StatelessWidget {
+  const PropertySelectorGroup({
+    super.key,
+    required this.phase,
+    required this.block,
+    required this.lot,
+    required this.phases,
+    required this.blocks,
+    required this.lots,
+    required this.onPhaseChanged,
+    required this.onBlockChanged,
+    required this.onLotChanged,
+    this.enabled = true,
+  });
+
+  final String? phase;
+  final String? block;
+  final String? lot;
+
+  /// Real numbers only, in order — the gaps in the site-plan schedule are
+  /// simply absent, never shown as disabled tiles.
+  final List<String> phases;
+  final List<String> blocks;
+  final List<String> lots;
+
+  final ValueChanged<String> onPhaseChanged;
+  final ValueChanged<String> onBlockChanged;
+  final ValueChanged<String> onLotChanged;
+
+  /// False while the form is submitting: the panel stops answering.
+  final bool enabled;
+
+  /// The panel's height. Fixed, and fixed for the same reason the capsules
+  /// were: nothing below the control may move when a number lands in it.
+  static const double height = _Segment.verticalPadding * 2 +
+      _Segment.labelBox +
+      _Segment.labelGap +
+      _Segment.valueBox;
+
+  @override
+  Widget build(BuildContext context) {
+    // Which segment is next. The FIRST one that is open and still empty — not
+    // merely "the first empty one", or a resident going back to change their
+    // Phase would see Lot highlighted while Block sat empty.
+    final int awaiting;
+    if (phase == null) {
+      awaiting = 0;
+    } else if (block == null) {
+      awaiting = 1;
+    } else if (lot == null) {
+      awaiting = 2;
+    } else {
+      awaiting = -1; // all three answered; nothing is highlighted
+    }
+
+    return SizedBox(
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AuthTokens.fill,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AuthTokens.border),
+        ),
+        child: ClipRRect(
+          // The segments paint their tint and their press state edge to edge,
+          // so they have to be clipped to the panel's corners — otherwise a
+          // tinted first segment squares off the two left-hand ones.
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: PropertyNumberField(
+                  label: 'Phase',
+                  options: phases,
+                  value: phase,
+                  enabled: enabled,
+                  awaiting: awaiting == 0,
+                  disabledHint: 'No phases are available.',
+                  onChanged: onPhaseChanged,
+                ),
+              ),
+              const _SegmentDivider(),
+              Expanded(
+                child: PropertyNumberField(
+                  label: 'Block',
+                  options: blocks,
+                  value: block,
+                  enabled: enabled,
+                  awaiting: awaiting == 1,
+                  disabledHint: 'Choose a phase first.',
+                  onChanged: onBlockChanged,
+                ),
+              ),
+              const _SegmentDivider(),
+              Expanded(
+                child: PropertyNumberField(
+                  label: 'Lot',
+                  options: lots,
+                  value: lot,
+                  enabled: enabled,
+                  awaiting: awaiting == 2,
+                  disabledHint: 'Choose a block first.',
+                  onChanged: onLotChanged,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The hairline between two segments.
+///
+/// Inset top and bottom rather than run full height: a rule that touches the
+/// panel's own border reads as the panel being three boxes after all, which is
+/// what the group exists to stop. Pulled in by 10pt it reads as a division
+/// inside one object.
+class _SegmentDivider extends StatelessWidget {
+  const _SegmentDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Container(width: 1, color: AuthTokens.border),
+    );
+  }
+}
+
+/// One segment of [PropertySelectorGroup]: the name above, the choice below,
+/// and a sheet of real numbers behind it.
 class PropertyNumberField extends StatelessWidget {
   const PropertyNumberField({
     super.key,
@@ -34,39 +201,29 @@ class PropertyNumberField extends StatelessWidget {
     required this.onChanged,
     required this.disabledHint,
     this.enabled = true,
-    this.canvasColor = AppColors.background,
+    this.awaiting = false,
   });
 
   /// "Phase", "Block" or "Lot".
   final String label;
 
-  /// Real numbers only, in order — the gaps in the site-plan schedule are
-  /// simply absent, never shown as disabled tiles.
+  /// Real numbers only, in order.
   final List<String> options;
   final String? value;
   final ValueChanged<String> onChanged;
 
-  /// Said when the card is tapped while [options] is empty — "Choose a phase
-  /// first." A tap on a control that cannot open answers with this rather
-  /// than with nothing.
+  /// Said when the segment is tapped while [options] is empty — "Choose a
+  /// phase first." A tap on a control that cannot open answers with this
+  /// rather than with nothing.
   final String disabledHint;
   final bool enabled;
 
-  /// The outlined box's height: Login's [AuthTokens.controlHeight], so these
-  /// and the sign-in fields are the same control. Fixed, so the three line up
-  /// whatever is chosen.
-  static const double cardHeight = AuthTokens.controlHeight;
+  /// This is the segment the resident should fill next: it takes a brand tint
+  /// and a brand label. At most one segment in a group has it.
+  final bool awaiting;
 
-  /// The whole control: the box plus the strip the floated label overhangs
-  /// into, reserved in both states (as [AuthField] does).
-  static const double height = cardHeight + AuthTokens.labelOverhang;
-
-  /// Text inset inside the box; the resting label and the value share it.
-  /// Login's inset, so the label floats to exactly where it does there.
-  static const double _inset = AuthTokens.horizontalPadding;
-
-  /// The colour behind the box, painted in the floated label's notch.
-  final Color canvasColor;
+  /// The control's height — the group's, since a segment fills it.
+  static const double height = PropertySelectorGroup.height;
 
   bool get _available => enabled && options.isNotEmpty;
 
@@ -94,141 +251,79 @@ class PropertyNumberField extends StatelessWidget {
         content: Text(
           disabledHint,
           style: sfPro(
-              fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+              fontSize: AppFontSize.body,
+              fontWeight: FontWeight.w600,
+              color: Colors.white),
         ),
       ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final chosen = value != null;
-    // ── THE LOGIN PAGE'S FLOATING LABEL ──────────────────────────────────
-    // Empty: the label rests inside the box, where a placeholder would be.
-    // Chosen: it floats up onto the border in a notch of the page colour and
-    // the number takes the box — the same motion, sizes and inks as
-    // [AuthField], so every outlined field in the app behaves alike. Space
-    // for the floated label is reserved in both states so nothing below
-    // moves when it rises.
-    final labelColor = chosen ? AppColors.textSecondary : AppColors.textMuted;
-    return Semantics(
-      button: true,
-      enabled: _available,
-      label: chosen ? '$label $value. Change' : 'Choose $label',
-      excludeSemantics: true,
-      onTap: _available ? () => _open(context) : null,
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _PressableCard(
-                // Waiting on the choice before it: still tappable, to say why.
-                // While the form is submitting: silent.
-                onTap: _available
-                    ? () => _open(context)
-                    : enabled
-                        ? () => _explainUnavailable(context)
-                        : null,
-                dimmed: !_available,
-                child: SizedBox(
-                  height: cardHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(_inset, 0, 16, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: AnimatedOpacity(
-                            opacity: chosen ? 1 : 0,
-                            duration: AuthTokens.transition,
-                            child: Text(
-                              value ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              style: sfPro(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          AppIcons.chevronDown,
-                          size: 16,
-                          color: _available
-                              ? AppColors.textMuted
-                              : AuthTokens.borderHover,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: AuthTokens.transition,
-              curve: Curves.easeOutCubic,
-              left: chosen ? _inset - 5 : _inset,
-              top: chosen
-                  ? 0
-                  : AuthTokens.labelOverhang +
-                      (cardHeight - AuthTokens.restingLabelBox) / 2,
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: _available ? 1 : 0.6,
-                  duration: const Duration(milliseconds: 150),
-                  child: AnimatedDefaultTextStyle(
-                    duration: AuthTokens.transition,
-                    curve: Curves.easeOutCubic,
-                    style: sfPro(
-                      fontSize: chosen
-                          ? AuthTokens.labelFloatedSize
-                          : AuthTokens.labelRestingSize,
-                      fontWeight: chosen ? FontWeight.w600 : FontWeight.w400,
-                      color: labelColor,
-                      height: AuthTokens.labelLineHeight,
-                    ),
-                    child: Container(
-                      // The notch, painted only while floated — behind the
-                      // resting label it would be a patch across the box.
-                      color: chosen ? canvasColor : const Color(0x00000000),
-                      padding: EdgeInsets.symmetric(horizontal: chosen ? 5 : 0),
-                      child: Text(label),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _Segment(
+      label: label,
+      value: value,
+      available: _available,
+      awaiting: awaiting && _available,
+      semanticLabel: value != null
+          ? '$label $value. Change'
+          : _available
+              ? 'Choose $label'
+              : '$label. $disabledHint',
+      // Waiting on the choice before it: still tappable, to say why.
+      // While the form is submitting: silent.
+      onTap: _available
+          ? () => _open(context)
+          : enabled
+              ? () => _explainUnavailable(context)
+              : null,
     );
   }
 }
 
-/// The selector card's surface: white, hairline, `AppRadius.md`, the 0.97
-/// press every other control on the flow uses.
-class _PressableCard extends StatefulWidget {
-  const _PressableCard({
-    required this.child,
+/// The segment's surface and type. Split out from [PropertyNumberField] so the
+/// geometry constants sit next to the layout that spends them.
+class _Segment extends StatefulWidget {
+  const _Segment({
+    required this.label,
+    required this.value,
+    required this.available,
+    required this.awaiting,
+    required this.semanticLabel,
     required this.onTap,
-    required this.dimmed,
   });
 
-  final Widget child;
+  final String label;
+  final String? value;
+  final bool available;
+  final bool awaiting;
+  final String semanticLabel;
   final VoidCallback? onTap;
-  final bool dimmed;
+
+  static const double verticalPadding = 11;
+
+  /// The label's line box: [AppFontSize.micro] at 1.2.
+  static const double labelBox = AppFontSize.micro * 1.2;
+
+  static const double labelGap = 5;
+
+  /// The value's line box: [AppFontSize.title] at 1.15. The placeholder dash
+  /// and a real number share it, so an empty segment is exactly as tall as a
+  /// filled one — which is the whole reason [PropertySelectorGroup.height] can
+  /// be a constant.
+  static const double valueBox = AppFontSize.title * 1.15;
+
+  /// What an unanswered segment shows. An EM DASH, not "Select" and not an
+  /// empty space: it holds the value's line visibly open, so the group reads
+  /// as three slots of which two are still blank rather than as a control that
+  /// has lost its bottom half.
+  static const String emptyMark = '—';
 
   @override
-  State<_PressableCard> createState() => _PressableCardState();
+  State<_Segment> createState() => _SegmentState();
 }
 
-class _PressableCardState extends State<_PressableCard> {
+class _SegmentState extends State<_Segment> {
   bool _pressed = false;
 
   void _set(bool v) {
@@ -237,29 +332,104 @@ class _PressableCardState extends State<_PressableCard> {
 
   @override
   Widget build(BuildContext context) {
-    final active = widget.onTap != null;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: active ? (_) => _set(true) : null,
-      onTapUp: active ? (_) => _set(false) : null,
-      onTapCancel: active ? () => _set(false) : null,
+    final chosen = widget.value != null;
+    final awaiting = widget.awaiting;
+
+    // ── STATE IS DRAWN TWO WAYS, NOT ONE ─────────────────────────────────
+    // The tint says "next" and the label's ink says it again, so the cue
+    // survives for someone who cannot tell emerald from slate. "Answered" is
+    // carried by the value's own weight, independently of both.
+    final Color fill = _pressed
+        ? const Color(0xFFF1F5F9)
+        : awaiting
+            ? AuthTokens.brand.withValues(alpha: 0.05)
+            : const Color(0x00000000);
+
+    final Color labelColor = !widget.available
+        ? AppColors.textDisabled
+        : awaiting
+            ? AuthTokens.brand
+            : AppColors.textMuted;
+
+    final Color valueColor = !chosen
+        ? (widget.available ? AppColors.textMuted : AppColors.textDisabled)
+        : AppColors.textPrimary;
+
+    return Semantics(
+      button: true,
+      enabled: widget.available,
+      label: widget.semanticLabel,
+      excludeSemantics: true,
       onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1,
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        child: AnimatedOpacity(
-          opacity: widget.dimmed ? 0.6 : 1,
-          duration: const Duration(milliseconds: 150),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: _pressed ? const Color(0xFFF8FAFC) : AuthTokens.fill,
-              // The capsule, as on the Login page — one outlined-field shape
-              // across every page that has one.
-              borderRadius: BorderRadius.circular(AuthTokens.radius),
-              border: Border.all(color: AuthTokens.border),
-            ),
-            child: widget.child,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.onTap != null ? (_) => _set(true) : null,
+        onTapUp: widget.onTap != null ? (_) => _set(false) : null,
+        onTapCancel: widget.onTap != null ? () => _set(false) : null,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: AuthTokens.transition,
+          curve: Curves.easeOut,
+          color: fill,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: _Segment.verticalPadding,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: _Segment.labelBox,
+                child: Text(
+                  widget.label.toUpperCase(),
+                  maxLines: 1,
+                  // Caps at the scale's floor with open tracking: it is a
+                  // field name, and at this size caps are what stop it
+                  // reading as part of the answer below it.
+                  style: sfPro(
+                    fontSize: AppFontSize.micro,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.7,
+                    height: 1.2,
+                    color: labelColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: _Segment.labelGap),
+              SizedBox(
+                height: _Segment.valueBox,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.value ?? _Segment.emptyMark,
+                        maxLines: 1,
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                        style: sfPro(
+                          fontSize: AppFontSize.title,
+                          fontWeight:
+                              chosen ? FontWeight.w800 : FontWeight.w500,
+                          height: 1.15,
+                          letterSpacing: -0.4,
+                          color: valueColor,
+                        ),
+                      ),
+                    ),
+                    if (widget.available) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        AppIcons.chevronDown,
+                        size: 12,
+                        color:
+                            awaiting ? AuthTokens.brand : AppColors.textMuted,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -380,20 +550,37 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      'Choose ${widget.title}',
-                      style: displayFont(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.3,
+                    // Flexible rather than natural width: the count on
+                    // the right must not be pushed off the sheet at a large
+                    // system text size.
+                    Flexible(
+                      child: Text(
+                        'Choose ${widget.title}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        // sfPro, not displayFont. The display face belongs
+                        // to the single largest heading on a screen — the
+                        // "Create your account" at 24pt — and its own token
+                        // says that anything reaching for it on a screen full
+                        // of 14pt text is using the wrong one. A 17pt sheet
+                        // title is one of those: every other sheet title in
+                        // the app is set in the body face, and this was the
+                        // only one that was not.
+                        style: sfPro(
+                          fontSize: AppFontSize.headline,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                     ),
                     const Spacer(),
                     Text(
                       '${widget.options.length} '
                       '${widget.title.toLowerCase()}${widget.options.length == 1 ? '' : 's'}',
-                      style: sfPro(fontSize: 12.5, color: AppColors.textMuted),
+                      style: sfPro(
+                          fontSize: AppFontSize.caption,
+                          color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -427,7 +614,8 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
                           'The site plan skips some numbers.',
                           textAlign: TextAlign.center,
                           style: sfPro(
-                              fontSize: 13.5, color: AppColors.textMuted),
+                              fontSize: AppFontSize.footnote,
+                              color: AppColors.textMuted),
                         ),
                       )
                     : GridView.builder(
@@ -452,7 +640,7 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
                             selected: option == widget.selected,
                             height: _tileHeight,
                             radius: AppRadius.sm,
-                            fontSize: 15,
+                            fontSize: AppFontSize.callout,
                             onTap: () {
                               HapticFeedback.selectionClick();
                               Navigator.of(context).pop(option);
@@ -469,7 +657,7 @@ class _NumberPickerSheetState extends State<_NumberPickerSheet> {
   }
 }
 
-/// One pressable choice: a phase in the row, a number in the sheet.
+/// One pressable choice in the sheet's grid.
 class _ChoiceTile extends StatefulWidget {
   const _ChoiceTile({
     required this.label,

@@ -210,7 +210,7 @@ class _OtpPinInputState extends State<OtpPinInput> {
           ? Text(
               text[index],
               style: sfPro(
-                fontSize: 28,
+                fontSize: AppFontSize.hero,
                 fontWeight: FontWeight.w700,
                 color: widget.hasError
                     ? AppColors.danger

@@ -62,16 +62,22 @@ class EvidenceSection extends StatelessWidget {
               const Icon(PhosphorIconsFill.imagesSquare,
                   size: 16, color: AppColors.primaryDark),
               const SizedBox(width: 8),
-              Text('Evidence',
-                  style: sfPro(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onGlassPrimary)),
+              // Flexible: the count beside it grows with the number of
+              // attachments, so this row has no fixed width to rely on.
+              Flexible(
+                child: Text('Evidence',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sfPro(
+                        fontSize: AppFontSize.footnote,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onGlassPrimary)),
+              ),
               const Spacer(),
               Text(
                 '${photos.length} photo${photos.length == 1 ? '' : 's'}'
                 '${videos.isEmpty ? '' : ' · ${videos.length} video${videos.length == 1 ? '' : 's'}'}',
-                style: sfPro(fontSize: 11.5, color: AppColors.onGlassMuted),
+                style: sfPro(fontSize: AppFontSize.micro, color: AppColors.onGlassMuted),
               ),
             ],
           ),
@@ -102,7 +108,7 @@ class EvidenceSection extends StatelessWidget {
               children: [
                 Text('Processing evidence…',
                     style: sfPro(
-                        fontSize: 13.5,
+                        fontSize: AppFontSize.footnote,
                         fontWeight: FontWeight.w600,
                         color: AppColors.onGlassPrimary)),
                 const SizedBox(height: 2),
@@ -110,7 +116,7 @@ class EvidenceSection extends StatelessWidget {
                   'Your photos and videos will appear here automatically once '
                   'the upload finishes.',
                   style: sfPro(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.micro,
                       color: AppColors.onGlassMuted,
                       height: 1.35),
                 ),
@@ -140,7 +146,7 @@ class EvidenceSection extends StatelessWidget {
               children: [
                 Text('Evidence not available',
                     style: sfPro(
-                        fontSize: 13.5,
+                        fontSize: AppFontSize.footnote,
                         fontWeight: FontWeight.w600,
                         color: AppColors.onGlassPrimary)),
                 const SizedBox(height: 2),
@@ -148,7 +154,7 @@ class EvidenceSection extends StatelessWidget {
                   'The upload didn\'t finish — check your connection, or file '
                   'the report again to re-attach the media.',
                   style: sfPro(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.micro,
                       color: AppColors.onGlassSecondary,
                       height: 1.35),
                 ),
@@ -374,7 +380,7 @@ class _MoreOverlay extends StatelessWidget {
         child: Text(
           '+$count',
           style: sfPro(
-            fontSize: 16,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
@@ -460,7 +466,7 @@ class _PhotoGalleryScreenState extends State<_PhotoGalleryScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text('${_index + 1} / ${widget.urls.length}',
             style: sfPro(
-                fontSize: 15,
+                fontSize: AppFontSize.callout,
                 fontWeight: FontWeight.w600,
                 color: Colors.white)),
         // TOP-RIGHT, not the AppBar's `leading` slot.
@@ -603,7 +609,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         title: Text(widget.title,
             style: sfPro(
-                fontSize: 15,
+                fontSize: AppFontSize.callout,
                 fontWeight: FontWeight.w600,
                 color: Colors.white)),
         // Top-right and `onDark`, matching the photo viewer above.
@@ -636,7 +642,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                       const LeafLoader(size: 40, color: AppColors.primary),
                       const SizedBox(height: 14),
                       Text('Buffering video…',
-                          style: sfPro(fontSize: 13, color: Colors.white70)),
+                          style: sfPro(fontSize: AppFontSize.footnote, color: Colors.white70)),
                     ],
                   )
                 : GestureDetector(
@@ -723,7 +729,7 @@ class _VideoError extends StatelessWidget {
         const Icon(PhosphorIconsFill.warningCircle, color: Colors.white54, size: 44),
         const SizedBox(height: 12),
         Text('Could not play this video.',
-            style: sfPro(fontSize: 14, color: Colors.white70)),
+            style: sfPro(fontSize: AppFontSize.body, color: Colors.white70)),
       ],
     );
   }

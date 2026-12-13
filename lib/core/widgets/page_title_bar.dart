@@ -59,7 +59,7 @@ class PageTitleBar extends StatelessWidget {
   /// seven screens already used, so adopting this moves two screens rather
   /// than five.
   static TextStyle get titleStyle => sfPro(
-        fontSize: 18,
+        fontSize: AppFontSize.headline,
         fontWeight: FontWeight.w700,
         color: AppColors.textPrimary,
         letterSpacing: -0.3,

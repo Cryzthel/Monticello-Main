@@ -55,7 +55,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           // `_inputDecoration`, and restoring it would have put one Inter
           // string back into an app that no longer renders Inter anywhere.
           style: sfPro(
-              fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+              fontSize: AppFontSize.footnote, color: Colors.white, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -128,7 +128,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       'Change Password',
                       textAlign: TextAlign.center,
                       style: sfPro(
-                          fontSize: 18,
+                          fontSize: AppFontSize.headline,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
                           color: AppColors.textPrimary),
@@ -152,7 +152,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 Text(
                   'Update your password',
                   style: sfPro(
-                    fontSize: 18,
+                    fontSize: AppFontSize.headline,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                     letterSpacing: -0.2,
@@ -162,7 +162,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 Text(
                   'Enter your current password, then choose a strong new one.',
                   style: sfPro(
-                      fontSize: 13.5,
+                      fontSize: AppFontSize.footnote,
                       color: AppColors.textSecondary,
                       height: 1.4),
                 ),
@@ -317,7 +317,7 @@ class _PasswordRequirements extends StatelessWidget {
           Text(
             'Password Requirements',
             style: sfPro(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: AppColors.textMuted,
               letterSpacing: 0.5,
@@ -339,7 +339,7 @@ class _PasswordRequirements extends StatelessWidget {
                     Text(
                       c.label,
                       style: sfPro(
-                        fontSize: 12.5,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w500,
                         color: c.met
                             ? AppColors.textPrimary

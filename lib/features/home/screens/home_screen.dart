@@ -52,7 +52,7 @@ import 'package:monticello_villas_app/features/settings/widgets/sign_out_dialog.
 // AppColors directly. Every token below this line is the app's own.
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.onGlassPrimary,
   double letterSpacing = 0,
@@ -816,7 +816,7 @@ class _VerifiedPill extends StatelessWidget {
           Text(
             label,
             style: sfPro(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: ink,
               letterSpacing: 0.1,
@@ -1163,7 +1163,7 @@ class _HeaderIdentity extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: _t(
-                    size: 13.5,
+                    size: AppFontSize.footnote,
                     weight: FontWeight.w500,
                     // White at 88%: subordinate to the name, still the most
                     // legible the emerald surface allows.
@@ -1332,7 +1332,7 @@ class _SettingsTabState extends State<_SettingsTab>
                   result == PushPermission.denied
                       ? 'Notifications are blocked for this app.'
                       : 'Notifications are not available on this device.',
-                  style: _t(size: 13),
+                  style: _t(size: AppFontSize.footnote),
                 ),
                 behavior: SnackBarBehavior.floating,
                 backgroundColor: AppColors.backgroundElevated,
@@ -1524,7 +1524,7 @@ class _SettingsTabState extends State<_SettingsTab>
               // it does not report itself as a button either.
               // Read from the installed package, never typed in: see AppVersion.
               trailing: AppVersionText(
-                style: _t(size: 13, color: AppColors.textMuted),
+                style: _t(size: AppFontSize.footnote, color: AppColors.textMuted),
               ),
             ),
           ],
@@ -1546,7 +1546,7 @@ class _SettingsTabState extends State<_SettingsTab>
         Center(
           child: AppVersionText(
             prefix: 'Monticello Villas  ·  ',
-            style: _t(size: 11.5, color: AppColors.textMuted),
+            style: _t(size: AppFontSize.micro, color: AppColors.textMuted),
           ),
         ),
       ],
@@ -1571,7 +1571,7 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         label,
         style: _t(
-          size: 11.5,
+          size: AppFontSize.micro,
           weight: FontWeight.w600,
           color: AppColors.textMuted,
           letterSpacing: 0.6,
@@ -1676,7 +1676,7 @@ class _ProfileCard extends StatelessWidget {
                       child: Text(
                         initials,
                         style: _t(
-                            size: 28,
+                            size: AppFontSize.hero,
                             weight: FontWeight.w700,
                             color: AppColors.primary),
                       ),
@@ -1689,7 +1689,7 @@ class _ProfileCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: _t(
-                  size: 19, weight: FontWeight.w700, letterSpacing: -0.3),
+                  size: AppFontSize.title, weight: FontWeight.w700, letterSpacing: -0.3),
             ),
             if (email.isNotEmpty) ...[
               const SizedBox(height: 3),
@@ -1698,7 +1698,7 @@ class _ProfileCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _t(size: 14, color: AppColors.textSecondary),
+                style: _t(size: AppFontSize.body, color: AppColors.textSecondary),
               ),
             ],
             const SizedBox(height: 10),
@@ -1751,7 +1751,7 @@ class _VerificationPill extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             approved ? 'Verified' : 'Pending verification',
-            style: _t(size: 12, weight: FontWeight.w700, color: ink),
+            style: _t(size: AppFontSize.caption, weight: FontWeight.w700, color: ink),
           ),
         ],
       ),
@@ -1815,7 +1815,7 @@ class _HoaContactsCard extends StatelessWidget {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message, style: _t(size: 13)),
+          content: Text(message, style: _t(size: AppFontSize.footnote)),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.backgroundElevated,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -1887,12 +1887,12 @@ class _OfficerRow extends StatelessWidget {
                   children: [
                     Text(
                       officer.name,
-                      style: _t(size: 14.5, weight: FontWeight.w600),
+                      style: _t(size: AppFontSize.body, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${officer.role}  ·  ${officer.phone}',
-                      style: _t(size: 12, color: AppColors.textSecondary),
+                      style: _t(size: AppFontSize.caption, color: AppColors.textSecondary),
                     ),
                   ],
                 ),

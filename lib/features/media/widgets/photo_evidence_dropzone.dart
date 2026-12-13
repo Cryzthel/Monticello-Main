@@ -81,7 +81,7 @@ class PhotoEvidenceDropzone extends StatelessWidget {
                     title,
                     textAlign: TextAlign.center,
                     style: sfPro(
-                      fontSize: 14,
+                      fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w500,
                       color: AppColors.onGlassSecondary,
                     ),
@@ -91,7 +91,7 @@ class PhotoEvidenceDropzone extends StatelessWidget {
                     subtitle,
                     textAlign: TextAlign.center,
                     style: sfPro(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.micro,
                       color: AppColors.onGlassMuted,
                     ),
                   ),

@@ -166,7 +166,7 @@ class ReportStatusTracker extends StatelessWidget {
               child: Text(
                 '${index + 1}',
                 style: sfPro(
-                  fontSize: 10.5,
+                  fontSize: AppFontSize.micro,
                   fontWeight: FontWeight.w700,
                   color: isActive ? AppColors.onAccent : AppColors.textMuted,
                 ),
@@ -265,7 +265,7 @@ class ReportStatusTracker extends StatelessWidget {
                       _labels[i],
                       textAlign: TextAlign.center,
                       style: sfPro(
-                        fontSize: 9.5,
+                        fontSize: AppFontSize.micro,
                         fontWeight:
                             isActive ? FontWeight.w700 : FontWeight.w500,
                         letterSpacing: 0.2,
@@ -572,7 +572,7 @@ class _IncidentStatusTimelineState extends State<IncidentStatusTimeline>
                           child: Text(
                             node.label,
                             style: sfPro(
-                              fontSize: 14,
+                              fontSize: AppFontSize.body,
                               height: 1.2,
                               fontWeight: isActive || isDone
                                   ? FontWeight.w700
@@ -585,7 +585,7 @@ class _IncidentStatusTimelineState extends State<IncidentStatusTimeline>
                       Text(
                         _sublabelForNode(i, node, isPending, isActive),
                         style: sfPro(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           height: 1.35,
                           color: isActive
                               ? doneColor
@@ -615,7 +615,7 @@ class _IncidentStatusTimelineState extends State<IncidentStatusTimeline>
                                 : DateFormat('MMM d • h:mm a')
                                     .format(timestamp!),
                             style: sfPro(
-                              fontSize: 10.5,
+                              fontSize: AppFontSize.micro,
                               height: 1.2,
                               fontWeight: FontWeight.w600,
                               color: doneColor,
@@ -645,7 +645,7 @@ class _IncidentStatusTimelineState extends State<IncidentStatusTimeline>
                                   'Resolution notes: Issue has been fully '
                                   'addressed by the HOA security team.',
                                   style: sfPro(
-                                    fontSize: 12,
+                                    fontSize: AppFontSize.caption,
                                     color: textSecondary,
                                     height: 1.4,
                                   ),

@@ -336,7 +336,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
                         Text(
                           announcement.title,
                           style: _t(
-                            size: 15.5,
+                            size: AppFontSize.callout,
                             weight: FontWeight.w700,
                             color: AppColors.textPrimary,
                             letterSpacing: -0.2,
@@ -376,7 +376,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: _t(
-                                  size: 11.5,
+                                  size: AppFontSize.micro,
                                   // One step heavier than the timestamp beside it.
                                   // The publisher is the claim being made; the
                                   // stamp is a detail about it.
@@ -388,7 +388,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
                             const SizedBox(width: 4),
                             const _OfficialSeal(),
                             Text('  ·  ',
-                                style: _t(size: 11.5, color: AppColors.textMuted)),
+                                style: _t(size: AppFontSize.micro, color: AppColors.textMuted)),
                             // Flexible as well: with a status badge in the corner
                             // the column is narrower, and a fixed-width stamp
                             // overflowed the row on small phones.
@@ -416,7 +416,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final bodyStyle = _t(
-                    size: 13.5,
+                    size: AppFontSize.footnote,
                     color: AppColors.textSecondary,
                     height: 1.5,
                   );
@@ -467,7 +467,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
                                 Text(
                                   _expanded ? 'Show Less' : 'Read More',
                                   style: _t(
-                                    size: 12.5,
+                                    size: AppFontSize.caption,
                                     weight: FontWeight.w700,
                                     color: AppColors.primary,
                                     height: 1.1,
@@ -642,7 +642,7 @@ class _AnnouncementMedia extends StatelessWidget {
                     Text(
                       stamp,
                       style: _t(
-                        size: 10.5,
+                        size: AppFontSize.micro,
                         weight: FontWeight.w600,
                         // Straight white on the scrim, not a theme token: this
                         // text sits on a photograph, so it must not follow a
@@ -726,7 +726,7 @@ class AnnouncementFilterBar extends StatelessWidget {
 }
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -821,7 +821,7 @@ class _LiveStampState extends State<_LiveStamp> {
       [announcementStamp(widget.postedAt), if (age != null) age].join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: _t(size: 11.5, color: AppColors.textMuted),
+      style: _t(size: AppFontSize.micro, color: AppColors.textMuted),
     );
   }
 }

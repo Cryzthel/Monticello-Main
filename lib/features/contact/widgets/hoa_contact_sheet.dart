@@ -95,7 +95,7 @@ class _HoaContactSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text('Contact HOA Office',
-                style: _t(size: 17, weight: FontWeight.w700)),
+                style: _t(size: AppFontSize.headline, weight: FontWeight.w700)),
             const SizedBox(height: 14),
             _ContactTile(
               icon: PhosphorIconsBold.buildingApartment,
@@ -146,7 +146,7 @@ class _HoaContactSheet extends StatelessWidget {
                     _copyText(context, 'Email', HoaContact.officeEmail),
                 child: Text('Copy',
                     style: _t(
-                        size: 12.5,
+                        size: AppFontSize.caption,
                         weight: FontWeight.w600,
                         color: AppColors.primary)),
               ),
@@ -190,15 +190,15 @@ Future<void> _showPhoneActions(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: _t(size: 16, weight: FontWeight.w700)),
+            Text(title, style: _t(size: AppFontSize.headline, weight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(number, style: _t(size: 13, color: AppColors.textSecondary)),
+            Text(number, style: _t(size: AppFontSize.footnote, color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(PhosphorIconsBold.phoneCall,
                   color: AppColors.textPrimary),
-              title: Text('Call now', style: _t(size: 14.5)),
+              title: Text('Call now', style: _t(size: AppFontSize.body)),
               onTap: () async {
                 final navigator = Navigator.of(sheetContext);
                 final host = context;
@@ -210,7 +210,7 @@ Future<void> _showPhoneActions(
               contentPadding: EdgeInsets.zero,
               leading:
                   const Icon(PhosphorIconsBold.copy, color: AppColors.textPrimary),
-              title: Text('Copy number', style: _t(size: 14.5)),
+              title: Text('Copy number', style: _t(size: AppFontSize.body)),
               onTap: () async {
                 final navigator = Navigator.of(sheetContext);
                 final host = context;
@@ -249,7 +249,7 @@ void _toast(ScaffoldMessengerState? messenger, String message) {
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
-      content: Text(message, style: _t(size: 13.5, color: AppColors.textPrimary)),
+      content: Text(message, style: _t(size: AppFontSize.footnote, color: AppColors.textPrimary)),
       backgroundColor: AppColors.backgroundElevated,
       behavior: SnackBarBehavior.floating,
     ),
@@ -285,9 +285,9 @@ class _ContactTile extends StatelessWidget {
         ),
         child: Icon(icon, size: 18, color: AppColors.textPrimary),
       ),
-      title: Text(title, style: _t(size: 14.5, weight: FontWeight.w600)),
+      title: Text(title, style: _t(size: AppFontSize.body, weight: FontWeight.w600)),
       subtitle:
-          Text(subtitle, style: _t(size: 12.5, color: AppColors.textSecondary)),
+          Text(subtitle, style: _t(size: AppFontSize.caption, color: AppColors.textSecondary)),
       trailing: trailing ??
           const Icon(AppIcons.chevronRight,
               color: AppColors.textMuted, size: 20),
@@ -317,11 +317,11 @@ class _Meta extends StatelessWidget {
       children: [
         Text(label,
             style: _t(
-                size: 12, weight: FontWeight.w700, color: AppColors.textMuted)),
+                size: AppFontSize.caption, weight: FontWeight.w700, color: AppColors.textMuted)),
         const SizedBox(height: 4),
         Text(value,
             style: _t(
-                size: 14,
+                size: AppFontSize.body,
                 color: AppColors.textPrimary,
                 weight: FontWeight.w500)),
       ],
@@ -330,7 +330,7 @@ class _Meta extends StatelessWidget {
 }
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
 }) {

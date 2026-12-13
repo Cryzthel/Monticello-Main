@@ -110,7 +110,7 @@ class ResidencyProofCard extends StatelessWidget {
                   child: Text(
                     error!,
                     style: sfPro(
-                      fontSize: 12,
+                      fontSize: AppFontSize.caption,
                       fontWeight: FontWeight.w500,
                       color: AppColors.danger,
                     ),
@@ -247,7 +247,7 @@ class _PdfFace extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: sfPro(
-                fontSize: 13.5,
+                fontSize: AppFontSize.footnote,
                 fontWeight: FontWeight.w600,
                 color: AppColors.onGlassSecondary,
               ),
@@ -255,7 +255,7 @@ class _PdfFace extends StatelessWidget {
             if (size != null) ...[
               const SizedBox(height: 2),
               Text(size,
-                  style: sfPro(fontSize: 11.5, color: AppColors.onGlassMuted)),
+                  style: sfPro(fontSize: AppFontSize.micro, color: AppColors.onGlassMuted)),
             ],
           ],
         ),
@@ -281,7 +281,7 @@ class _UploadingReadout extends StatelessWidget {
               ? 'Uploading…'
               : 'Uploading ${(progress! * 100).clamp(0, 99).round()}%',
           style: sfPro(
-            fontSize: 13,
+            fontSize: AppFontSize.footnote,
             fontWeight: FontWeight.w700,
             color: Colors.white,
           ),
@@ -358,7 +358,7 @@ class _StatusBar extends StatelessWidget {
                     Text(
                       label,
                       style: sfPro(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w700,
                         color: color,
                       ),
@@ -384,7 +384,7 @@ class _StatusBar extends StatelessWidget {
                           child: Text(
                             'Replace',
                             style: sfPro(
-                              fontSize: 12.5,
+                              fontSize: AppFontSize.caption,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),

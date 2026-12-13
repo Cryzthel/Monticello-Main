@@ -665,7 +665,7 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen>
         content: Text(
           message,
           style: sfPro(
-              fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+              fontSize: AppFontSize.body, fontWeight: FontWeight.w600, color: Colors.white),
         ),
       ));
   }
@@ -900,7 +900,7 @@ class _WizardHeader extends StatelessWidget {
                   'Report Incident',
                   textAlign: TextAlign.center,
                   style: sfPro(
-                    fontSize: 18,
+                    fontSize: AppFontSize.headline,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onGlassPrimary,
                     letterSpacing: -0.3,
@@ -911,7 +911,7 @@ class _WizardHeader extends StatelessWidget {
                   child: Text(
                     'Step ${step + 1} of 3',
                     style: sfPro(
-                      fontSize: 13,
+                      fontSize: AppFontSize.footnote,
                       fontWeight: FontWeight.w600,
                       color: AppColors.onGlassSecondary,
                     ),
@@ -983,7 +983,7 @@ class _WizardHeader extends StatelessWidget {
                       : Text(
                           '${idx + 1}',
                           style: sfPro(
-                            fontSize: 12,
+                            fontSize: AppFontSize.caption,
                             fontWeight: FontWeight.w700,
                             color: isActive
                                 ? AppColors.onAccent
@@ -1004,7 +1004,7 @@ class _WizardHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: sfPro(
-                        fontSize: 13,
+                        fontSize: AppFontSize.footnote,
                         fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                         color: isFilled
                             ? AppColors.onGlassPrimary
@@ -1249,7 +1249,7 @@ class _CategoryCardState extends State<_CategoryCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: sfPro(
-                        fontSize: 14.5,
+                        fontSize: AppFontSize.body,
                         fontWeight: FontWeight.w700,
                         // Does NOT change on selection. It used to become
                         // `cat.color`, which made sense while the whole card
@@ -1270,7 +1270,7 @@ class _CategoryCardState extends State<_CategoryCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: sfPro(
-                        fontSize: 11.5,
+                        fontSize: AppFontSize.micro,
                         fontWeight: FontWeight.w400,
                         color: AppColors.onGlassMuted,
                         height: 1.3,
@@ -1519,7 +1519,7 @@ class _CoordinateReadout extends StatelessWidget {
             '${pin.latitude.toStringAsFixed(5)}, '
             '${pin.longitude.toStringAsFixed(5)}',
             style: sfPro(
-              fontSize: 12,
+              fontSize: AppFontSize.caption,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
@@ -1538,7 +1538,7 @@ class _CoordinateReadout extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: sfPro(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primaryDark,
               ),
@@ -1637,7 +1637,7 @@ class _InlineFieldError extends StatelessWidget {
           child: Text(
             message,
             style: sfPro(
-              fontSize: 12,
+              fontSize: AppFontSize.caption,
               color: AppColors.danger,
               fontWeight: FontWeight.w600,
             ),
@@ -1699,7 +1699,7 @@ class _MediaStep extends StatelessWidget {
               Text(
                 'REPORT SUMMARY',
                 style: sfPro(
-                  fontSize: 11,
+                  fontSize: AppFontSize.micro,
                   fontWeight: FontWeight.w700,
                   color: AppColors.onGlassMuted,
                   letterSpacing: 0.8,
@@ -1760,7 +1760,7 @@ class _MediaStep extends StatelessWidget {
                     Text(
                       'Forensic Metadata Watermarking',
                       style: sfPro(
-                        fontSize: 12.5,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.onGlassPrimary,
                       ),
@@ -1769,7 +1769,7 @@ class _MediaStep extends StatelessWidget {
                     Text(
                       'All attached media will be automatically watermarked with timestamp ($timestamp), GPS coordinates, and device ID for evidentiary integrity.',
                       style: sfPro(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         color: textSecondary,
                         height: 1.45,
                       ),
@@ -1801,12 +1801,21 @@ class _MediaStep extends StatelessWidget {
                   const Icon(PhosphorIconsFill.imagesSquare,
                       size: 16, color: AppColors.primaryDark),
                   const SizedBox(width: 8),
-                  Text(
-                    'Photo Evidence',
-                    style: sfPro(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onGlassPrimary,
+                  // Flexible: this row carries a title, a REQUIRED tag and an
+                  // "N attached" pill, and it is the tightest header in the
+                  // app. A heading that can shrink cannot overflow its row —
+                  // which is how the announcements heading overflowed by
+                  // 9.6pt when its own size went up a point.
+                  Flexible(
+                    child: Text(
+                      'Photo Evidence',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sfPro(
+                        fontSize: AppFontSize.body,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onGlassPrimary,
+                      ),
                     ),
                   ),
                   // REQUIRED only until it is met — a red tag beside photos
@@ -1823,7 +1832,7 @@ class _MediaStep extends StatelessWidget {
                     child: Text(
                       'REQUIRED',
                       style: sfPro(
-                        fontSize: 9,
+                        fontSize: AppFontSize.micro,
                         fontWeight: FontWeight.w700,
                         color: AppColors.danger,
                         letterSpacing: 0.5,
@@ -1843,7 +1852,7 @@ class _MediaStep extends StatelessWidget {
                       child: Text(
                         '${attachedPhotos.length + attachedVideos.length} attached',
                         style: sfPro(
-                          fontSize: 11,
+                          fontSize: AppFontSize.micro,
                           fontWeight: FontWeight.w700,
                           // 11px on `success @ 12%` (#E3F4E9): the fill hue
                           // measures 2.89:1 there, the ink 6.24:1. This pill
@@ -1924,7 +1933,7 @@ class _MediaStep extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: sfPro(
-                                    fontSize: 10,
+                                    fontSize: AppFontSize.micro,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white70,
                                   ),
@@ -1967,7 +1976,7 @@ class _MediaStep extends StatelessWidget {
                               Text(
                                 'Add',
                                 style: sfPro(
-                                  fontSize: 12,
+                                  fontSize: AppFontSize.caption,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
@@ -1998,7 +2007,7 @@ class _MediaStep extends StatelessWidget {
                       child: Text(
                         photoError!,
                         style: sfPro(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           color: AppColors.danger,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2043,7 +2052,7 @@ class _SummaryRow extends StatelessWidget {
             Text(
               label,
               style: sfPro(
-                fontSize: 11,
+                fontSize: AppFontSize.micro,
                 fontWeight: FontWeight.w600,
                 color: AppColors.onGlassMuted,
                 letterSpacing: 0.4,
@@ -2054,7 +2063,7 @@ class _SummaryRow extends StatelessWidget {
               value,
               softWrap: true,
               style: sfPro(
-                fontSize: 13.5,
+                fontSize: AppFontSize.footnote,
                 fontWeight: FontWeight.w600,
                 color: AppColors.onGlassPrimary,
               ),
@@ -2155,7 +2164,7 @@ class _WizardFooter extends StatelessWidget {
                       Text(
                         'Uploading…',
                         style: sfPro(
-                          fontSize: 15,
+                          fontSize: AppFontSize.callout,
                           fontWeight: FontWeight.w600,
                           color: AppColors.background,
                         ),
@@ -2177,7 +2186,7 @@ class _WizardFooter extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: sfPro(
-                            fontSize: 15,
+                            fontSize: AppFontSize.callout,
                             fontWeight: FontWeight.w600,
                             color: AppColors.background,
                           ),
@@ -2254,7 +2263,7 @@ class _SuccessSheet extends StatelessWidget {
           Text(
             'Report Filed Successfully',
             style: sfPro(
-              fontSize: 20,
+              fontSize: AppFontSize.title,
               fontWeight: FontWeight.w700,
               color: AppColors.onGlassPrimary,
               letterSpacing: -0.3,
@@ -2265,7 +2274,7 @@ class _SuccessSheet extends StatelessWidget {
             'Your $category report has been logged, timestamped, and routed to HOA security. You can track its status in My Incidents.',
             textAlign: TextAlign.center,
             style: sfPro(
-              fontSize: 13.5,
+              fontSize: AppFontSize.footnote,
               color: AppColors.onGlassSecondary,
               height: 1.5,
             ),
@@ -2304,7 +2313,7 @@ class _SuccessSheet extends StatelessWidget {
                           : 'Your photos or videos could not be uploaded. '
                               'The report was filed without them.',
                       style: sfPro(
-                        fontSize: 12.5,
+                        fontSize: AppFontSize.caption,
                         fontWeight: FontWeight.w600,
                         color: AppColors.warningInk,
                         height: 1.4,
@@ -2332,7 +2341,7 @@ class _SuccessSheet extends StatelessWidget {
               child: Text(
                 'Back to Dashboard',
                 style: sfPro(
-                    fontSize: 15, fontWeight: FontWeight.w600),
+                    fontSize: AppFontSize.callout, fontWeight: FontWeight.w600),
               ),
             ),
           ),

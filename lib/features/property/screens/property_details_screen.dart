@@ -93,7 +93,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                       'Your Property',
                       textAlign: TextAlign.center,
                       style: sfPro(
-                        fontSize: 18,
+                        fontSize: AppFontSize.headline,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: AppColors.textPrimary,
@@ -229,7 +229,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                             child: Text(
                               reason,
                               style: sfPro(
-                                fontSize: 13,
+                                fontSize: AppFontSize.footnote,
                                 color: AppColors.dangerInk,
                                 height: 1.45,
                               ),
@@ -283,7 +283,7 @@ class _Caption extends StatelessWidget {
     return Text(
       text,
       style: sfPro(
-        fontSize: 12,
+        fontSize: AppFontSize.caption,
         fontWeight: FontWeight.w700,
         color: AppColors.textMuted,
         letterSpacing: 0.9,
@@ -334,7 +334,7 @@ class _FigureTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: sfPro(
-                      fontSize: 13,
+                      fontSize: AppFontSize.footnote,
                       fontWeight: FontWeight.w700,
                       color: AppColors.accentPrimary,
                     ),
@@ -350,7 +350,7 @@ class _FigureTile extends StatelessWidget {
                 value,
                 textAlign: TextAlign.center,
                 style: displayFont(
-                  fontSize: 26,
+                  fontSize: AppFontSize.display,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                   letterSpacing: -0.4,
@@ -385,7 +385,7 @@ class _Row extends StatelessWidget {
   final Widget value;
 
   static final TextStyle valueStyle = sfPro(
-    fontSize: 15,
+    fontSize: AppFontSize.callout,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
   );
@@ -403,7 +403,7 @@ class _Row extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: sfPro(fontSize: 14.5, color: AppColors.textSecondary),
+              style: sfPro(fontSize: AppFontSize.body, color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(width: 12),
@@ -470,7 +470,7 @@ class _StatusPill extends StatelessWidget {
             label,
             maxLines: 1,
             softWrap: false,
-            style: sfPro(fontSize: 13, fontWeight: FontWeight.w700, color: ink),
+            style: sfPro(fontSize: AppFontSize.footnote, fontWeight: FontWeight.w700, color: ink),
           ),
         ],
       ),
@@ -490,7 +490,7 @@ class _NoPropertyCard extends StatelessWidget {
         Text(
           'No property linked yet',
           style: sfPro(
-            fontSize: 16,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
@@ -498,7 +498,7 @@ class _NoPropertyCard extends StatelessWidget {
         Text(
           'The HOA office links your unit to this account once your '
           'registration has been checked. Nothing is needed from you.',
-          style: sfPro(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45),
+          style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.45),
         ),
       ],
     );

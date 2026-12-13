@@ -103,7 +103,7 @@ class StagedSubmitButton extends StatelessWidget {
                     Text(
                       label,
                       style: sfPro(
-                          fontSize: 15,
+                          fontSize: AppFontSize.callout,
                           fontWeight: FontWeight.w600,
                           color: foreground),
                     ),

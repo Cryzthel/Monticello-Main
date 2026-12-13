@@ -105,7 +105,7 @@ class SettingsRow extends StatelessWidget {
                 child: Text(
                   label,
                   style: sfPro(
-                    fontSize: 14.5,
+                    fontSize: AppFontSize.body,
                     // Bold, per the unified spec. A settings label is the row's
                     // primary content and was setting at w500 — one step
                     // lighter than the announcement and notification headlines
@@ -222,7 +222,7 @@ class SettingsSwitchRow extends StatelessWidget {
               child: Text(
                 label,
                 style: sfPro(
-                  fontSize: 14.5,
+                  fontSize: AppFontSize.body,
                   // Matches SettingsRow's label exactly — a toggle row and a
                   // nav row are the same rank and must set identically.
                   fontWeight: FontWeight.w600,

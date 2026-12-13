@@ -215,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Text(
                 message,
                 style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     // White on both. Dark ink on the danger red was the
                     // one toast in the app that did it, and it read at a
                     // fraction of the contrast of every other error.
@@ -269,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
               // The display face. One element per screen — see
               // displayFont's doc, and --font-display in the portals.
               style: displayFont(
-                fontSize: 26,
+                fontSize: AppFontSize.display,
                 fontWeight: FontWeight.w800,
                 color: _textPrimary,
                 letterSpacing: -0.5,
@@ -279,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
               'Sign in to your Monticello Villas account',
               textAlign: TextAlign.center,
-              style: sfPro(fontSize: 14, color: _textSecondary),
+              style: sfPro(fontSize: AppFontSize.body, color: _textSecondary),
             ),
             const SizedBox(height: 32),
             Form(
@@ -368,7 +368,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   'Remember me',
                                   overflow: TextOverflow.ellipsis,
                                   style: sfPro(
-                                    fontSize: 13,
+                                    fontSize: AppFontSize.footnote,
                                     color: _textSecondary,
                                   ),
                                 ),
@@ -394,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Text(
                             'Forgot password?',
                             style: sfPro(
-                              fontSize: 13,
+                              fontSize: AppFontSize.footnote,
                               fontWeight: FontWeight.w600,
                               color: AuthTokens.brand,
                             ),
@@ -426,7 +426,7 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text("Don't have an account? ",
-                    style: sfPro(fontSize: 14, color: _textSecondary)),
+                    style: sfPro(fontSize: AppFontSize.body, color: _textSecondary)),
                 GestureDetector(
                   onTap: _loading
                       ? null
@@ -434,7 +434,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Text(
                     'Sign Up',
                     style: sfPro(
-                        fontSize: 14,
+                        fontSize: AppFontSize.body,
                         color: AuthTokens.brand,
                         fontWeight: FontWeight.w700),
                   ),

@@ -178,7 +178,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                               child: Text(
                                 'Tap inside Monticello Villas to pin exact spot',
                                 style: sfPro(
-                                  fontSize: 12,
+                                  fontSize: AppFontSize.caption,
                                   color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -202,7 +202,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                               child: Text(
                                 widget.radarLabel,
                                 style: sfPro(
-                                  fontSize: 10.5,
+                                  fontSize: AppFontSize.micro,
                                   fontWeight: FontWeight.w700,
                                   color: widget.radarColor,
                                   letterSpacing: 0.2,
@@ -256,7 +256,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                           Text(
                             _satellite ? 'Street' : 'Satellite',
                             style: sfPro(
-                              fontSize: 11,
+                              fontSize: AppFontSize.micro,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -298,7 +298,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                             child: Text(
                               'Outside boundary — pins restricted to Monticello Villas',
                               style: sfPro(
-                                fontSize: 11.5,
+                                fontSize: AppFontSize.micro,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.primary,
                               ),

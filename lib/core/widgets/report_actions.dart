@@ -30,7 +30,7 @@ Future<T?> _showReportDialog<T>(
       title: Text(
         title,
         style: sfPro(
-            fontSize: 17,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary),
       ),
@@ -42,7 +42,7 @@ Future<T?> _showReportDialog<T>(
 }
 
 TextStyle get _dialogBody =>
-    sfPro(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45);
+    sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.45);
 
 /// Asks whether to delete [incident]. Returns false on dismiss or Cancel.
 ///
@@ -70,7 +70,7 @@ Future<bool> confirmReportDeletion(
           'This permanently removes "${incident.title}" and its photo and '
           'video evidence. It can\'t be undone.',
           style: _dialogBody.copyWith(
-              fontSize: 12.5, color: AppColors.textMuted),
+              fontSize: AppFontSize.caption, color: AppColors.textMuted),
         ),
       ],
     ),
@@ -79,7 +79,7 @@ Future<bool> confirmReportDeletion(
         onPressed: () => Navigator.of(ctx).pop(false),
         child: Text('Cancel',
             style: sfPro(
-                fontSize: 14,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary)),
       ),
@@ -94,7 +94,7 @@ Future<bool> confirmReportDeletion(
         ),
         child: Text('Delete',
             style: sfPro(
-                fontSize: 14,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w600,
                 color: Colors.white)),
       ),
@@ -124,7 +124,7 @@ Future<void> showReportLockedNotice(
         onPressed: () => Navigator.of(ctx).pop(),
         child: Text('Got it',
             style: sfPro(
-                fontSize: 14,
+                fontSize: AppFontSize.body,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary)),
       ),
@@ -266,7 +266,7 @@ class _IncidentTimelineSheet extends StatelessWidget {
                         child: Text(
                           IncidentStatusInfo.label(incident.status),
                           style: sfPro(
-                            fontSize: 11,
+                            fontSize: AppFontSize.micro,
                             fontWeight: FontWeight.w700,
                             color: sColor,
                             letterSpacing: 0.3,
@@ -285,7 +285,7 @@ class _IncidentTimelineSheet extends StatelessWidget {
                         child: Text(
                           IncidentPriorityInfo.label(incident.priority),
                           style: sfPro(
-                            fontSize: 11,
+                            fontSize: AppFontSize.micro,
                             fontWeight: FontWeight.w700,
                             color: pColor,
                             letterSpacing: 0.3,
@@ -298,7 +298,7 @@ class _IncidentTimelineSheet extends StatelessWidget {
                   Text(
                     incident.title,
                     style: sfPro(
-                      fontSize: 20,
+                      fontSize: AppFontSize.title,
                       fontWeight: FontWeight.w700,
                       color: textPrimary,
                       letterSpacing: -0.3,
@@ -314,7 +314,7 @@ class _IncidentTimelineSheet extends StatelessWidget {
                         child: Text(
                           incident.location,
                           style: sfPro(
-                              fontSize: 13, color: textSecondary),
+                              fontSize: AppFontSize.footnote, color: textSecondary),
                         ),
                       ),
                     ],
@@ -338,7 +338,7 @@ class _IncidentTimelineSheet extends StatelessWidget {
                   Text(
                     'Status Timeline',
                     style: sfPro(
-                      fontSize: 13,
+                      fontSize: AppFontSize.footnote,
                       fontWeight: FontWeight.w700,
                       color: AppColors.onGlassMuted,
                       letterSpacing: 0.7,
@@ -438,7 +438,7 @@ class _ReportSummarySection extends StatelessWidget {
             child: Text(
               'Report Summary',
               style: sfPro(
-                fontSize: 13,
+                fontSize: AppFontSize.footnote,
                 fontWeight: FontWeight.w700,
                 color: AppColors.onGlassMuted,
                 letterSpacing: 0.7,
@@ -457,7 +457,7 @@ class _ReportSummarySection extends StatelessWidget {
   }
 
   static TextStyle get _labelStyle => sfPro(
-        fontSize: 12,
+        fontSize: AppFontSize.caption,
         fontWeight: FontWeight.w500,
         color: AppColors.onGlassMuted,
       );
@@ -476,7 +476,7 @@ class _ReportSummarySection extends StatelessWidget {
             child: Text(
               value,
               style: sfPro(
-                fontSize: 13,
+                fontSize: AppFontSize.footnote,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
                 color: AppColors.onGlassPrimary,

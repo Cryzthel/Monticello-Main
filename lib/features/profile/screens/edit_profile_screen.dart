@@ -87,7 +87,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   TextStyle _sf({
-    double size = 15,
+    double size = AppFontSize.callout,
     FontWeight weight = FontWeight.w400,
     Color? color,
     double letterSpacing = 0,
@@ -111,7 +111,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       fillColor: readOnly
           ? (_isDark ? AppColors.midnightSurface : AppColors.backgroundSecondary)
           : _fieldFill,
-      hintStyle: _sf(size: 14, color: _textSecondary),
+      hintStyle: _sf(size: AppFontSize.body, color: _textSecondary),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       suffixIcon: suffix,
       border: OutlineInputBorder(
@@ -148,7 +148,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         content: Text(
           message,
           style: _sf(
-            size: 14,
+            size: AppFontSize.body,
             weight: FontWeight.w500,
             color: Colors.white,
           ),
@@ -432,7 +432,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 controller: _nameCtrl,
                 readOnly: true,
                 enabled: false,
-                style: _sf(size: 15, color: _textSecondary),
+                style: _sf(size: AppFontSize.callout, color: _textSecondary),
                 decoration: _decoration(
                   hint: 'Your name',
                   readOnly: true,
@@ -444,7 +444,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               Text(
                 'Your registered name is set by the HOA office. Contact them '
                 'if it needs correcting.',
-                style: _sf(size: 11.5, color: _textSecondary),
+                style: _sf(size: AppFontSize.micro, color: _textSecondary),
               ),
               const SizedBox(height: 16),
               _label('Email'),
@@ -453,7 +453,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 initialValue: _email,
                 readOnly: true,
                 enabled: false,
-                style: _sf(size: 15, color: _textSecondary),
+                style: _sf(size: AppFontSize.callout, color: _textSecondary),
                 decoration: _decoration(
                   hint: 'Email',
                   readOnly: true,
@@ -464,7 +464,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 4),
               Text(
                 'Email is managed by your account and can\'t be changed here.',
-                style: _sf(size: 11.5, color: _textSecondary),
+                style: _sf(size: AppFontSize.micro, color: _textSecondary),
               ),
               const SizedBox(height: 24),
               // The app's standard CTA, so Save has the same spinner and the
@@ -498,7 +498,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Text(
       label,
       style: _sf(
-        size: 12.5,
+        size: AppFontSize.caption,
         weight: FontWeight.w600,
         color: _textSecondary,
         letterSpacing: 0.3,

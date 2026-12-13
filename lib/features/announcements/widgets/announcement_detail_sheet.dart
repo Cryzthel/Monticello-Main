@@ -277,7 +277,7 @@ class FocusModalFrame extends StatelessWidget {
                             child: Text(
                               'Close',
                               style: sfPro(
-                                fontSize: 14.5,
+                                fontSize: AppFontSize.body,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.textPrimary,
                               ),
@@ -348,7 +348,7 @@ class _AnnouncementFocusModal extends StatelessWidget {
         Text(
           announcement.title,
           style: sfPro(
-            fontSize: 21,
+            fontSize: AppFontSize.title,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
             letterSpacing: -0.4,
@@ -381,7 +381,7 @@ class _AnnouncementFocusModal extends StatelessWidget {
                   Text(
                     announcement.publisher,
                     style: sfPro(
-                      fontSize: 13.5,
+                      fontSize: AppFontSize.footnote,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -389,7 +389,7 @@ class _AnnouncementFocusModal extends StatelessWidget {
                   Text(
                     DateFormat("MMM d, yyyy 'at' h:mm a")
                         .format(announcement.postedAt),
-                    style: sfPro(fontSize: 11.5, color: AppColors.textMuted),
+                    style: sfPro(fontSize: AppFontSize.micro, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -420,7 +420,7 @@ class _AnnouncementFocusModal extends StatelessWidget {
         SelectableText(
           announcement.body,
           style: sfPro(
-            fontSize: 14.5,
+            fontSize: AppFontSize.body,
             color: AppColors.textSecondary,
             height: 1.6,
           ),
@@ -485,7 +485,7 @@ class _VideoTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(duration,
-                          style: sfPro(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                          style: sfPro(fontSize: AppFontSize.micro, fontWeight: FontWeight.w600, color: Colors.white)),
                     ),
                   ),
               ],

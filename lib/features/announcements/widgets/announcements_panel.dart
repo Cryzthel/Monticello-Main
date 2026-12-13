@@ -214,14 +214,14 @@ class AnnouncementsPanel extends StatelessWidget {
             // can no longer be in.
             Text(
               'No announcements yet',
-              style: _t(size: 14, weight: FontWeight.w600),
+              style: _t(size: AppFontSize.body, weight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
               'New community posts will appear here automatically.',
               textAlign: TextAlign.center,
               style: _t(
-                  size: 12.5, color: AppColors.onGlassSecondary, height: 1.4),
+                  size: AppFontSize.caption, color: AppColors.onGlassSecondary, height: 1.4),
             ),
           ],
         ),
@@ -260,15 +260,26 @@ class _Heading extends StatelessWidget {
                 const Icon(PhosphorIconsFill.megaphone,
                     size: 17, color: AppColors.onGlassSecondary),
                 const SizedBox(width: 8),
-                Text(
-                  'Announcements',
-                  style: _t(
-                    size: 16,
-                    weight: FontWeight.w700,
-                    letterSpacing: -0.2,
+                // Expanded, not Text + Spacer. The heading used to take its
+                // natural width and push "See all" rightwards until the row
+                // overflowed — which it duly did (by 9.6pt) the moment the
+                // title went from 16 to the scale's 17, and which it would
+                // also have done on a phone with large system text at 16. A
+                // heading that can shrink cannot overflow its row, and
+                // nothing is lost: "Announcements" fits whole at every text
+                // size this app allows.
+                Expanded(
+                  child: Text(
+                    'Announcements',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _t(
+                      size: AppFontSize.headline,
+                      weight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 // The padded tap area now lives inside InlineActionLink, so
                 // this and the "Read more" on every card below it are the same
                 // type size and the same glyph by construction.
@@ -299,7 +310,7 @@ class _GrabHandle extends StatelessWidget {
 }
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.onGlassPrimary,
   double letterSpacing = 0,

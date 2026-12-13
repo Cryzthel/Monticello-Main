@@ -27,17 +27,28 @@ class LegalSection {
   final List<LegalBlock> blocks;
 }
 
+/// A document has NO intro field.
+///
+/// It had one, carrying "Welcome to the Monticello Villas Incident &
+/// Announcement Management System. These Terms and Conditions explain the
+/// rules for..." — and the view drew it as a tinted lead card with a shield
+/// mark over it. Removed on request (2026-12-13), and removed from the MODEL
+/// rather than merely blanked in the data, so the card cannot come back by
+/// somebody filling the field in again. The two documents now open on their
+/// first real clause.
+///
+/// Nothing was lost: a welcome paragraph in front of a policy says what the
+/// screen's own title already said, and it stood between the resident and the
+/// terms they had to scroll to the end of before they could continue.
 class LegalDocument {
   const LegalDocument({
     required this.title,
     required this.sections,
     this.lastUpdated,
-    this.intro,
   });
 
   final String title;
   final String? lastUpdated;
-  final String? intro;
   final List<LegalSection> sections;
 }
 
@@ -48,11 +59,6 @@ const String kPrivacyEmail = 'adminmonticellov@gmail.com';
 const LegalDocument termsAndConditions = LegalDocument(
   title: 'Terms and Conditions',
   lastUpdated: 'September 2, 2026',
-  intro: 'Welcome to the Monticello Villas Incident & Announcement Management '
-      'System. These Terms and Conditions explain the rules for using the '
-      'Monticello Villas mobile application and its related services. By using '
-      'the application, you agree to follow these terms. Please take a moment '
-      'to read them carefully.',
   sections: [
     LegalSection('1. Acceptance of Terms', [
       LegalBlock.text(

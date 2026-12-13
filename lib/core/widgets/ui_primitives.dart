@@ -142,7 +142,7 @@ class SectionHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(action!, style: sfPro(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  Text(action!, style: sfPro(fontSize: AppFontSize.caption, fontWeight: FontWeight.w600)),
                   const SizedBox(width: 2),
                   const Icon(AppIcons.chevronRight, size: 14),
                 ],
@@ -332,7 +332,7 @@ class StatusChip extends StatelessWidget {
           Text(
             label,
             style: sfPro(
-              fontSize: 10.5,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: color,
               letterSpacing: 0.4,
@@ -380,7 +380,7 @@ class BadgePill extends StatelessWidget {
           Text(
             label,
             style: sfPro(
-              fontSize: 11,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w600,
               color: color,
             ),
@@ -432,13 +432,13 @@ class QuickActionTile extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Text(
             label,
-            style: AppText.bodyStrong.copyWith(fontSize: 13.5),
+            style: AppText.bodyStrong.copyWith(fontSize: AppFontSize.footnote),
           ),
           if (sublabel != null) ...[
             const SizedBox(height: 2),
             Text(
               sublabel!,
-              style: AppText.caption.copyWith(fontSize: 11),
+              style: AppText.caption.copyWith(fontSize: AppFontSize.micro),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -491,7 +491,7 @@ class StatCard extends StatelessWidget {
                 Text(
                   trend!,
                   style: sfPro(
-                    fontSize: 10.5,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w600,
                     color: accent,
                   ),
@@ -501,7 +501,7 @@ class StatCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             value,
-            style: AppText.title.copyWith(fontSize: 20),
+            style: AppText.title.copyWith(fontSize: AppFontSize.title),
           ),
           const SizedBox(height: 2),
           Text(
@@ -775,7 +775,7 @@ class _Segment extends StatelessWidget {
             duration: SegmentedControl.slide,
             curve: Curves.easeOutCubic,
             style: sfPro(
-              fontSize: 13,
+              fontSize: AppFontSize.footnote,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               color: selected ? AppColors.onAccent : AppColors.textSecondary,
               letterSpacing: selected ? 0.1 : 0,
@@ -924,7 +924,7 @@ class GlassTextField extends StatelessWidget {
         Text(
           label,
           style: sfPro(
-            fontSize: 12.5,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w600,
             color: secondary,
             letterSpacing: 0.3,
@@ -938,7 +938,7 @@ class GlassTextField extends StatelessWidget {
           keyboardType: keyboardType,
           maxLines: obscureText ? 1 : maxLines,
           validator: validator,
-          style: sfPro(color: fg, fontSize: 14.5, fontWeight: AppInput.weight, letterSpacing: obscureText ? AppInput.obscuredSpacing : null),
+          style: sfPro(color: fg, fontSize: AppFontSize.body, fontWeight: AppInput.weight, letterSpacing: obscureText ? AppInput.obscuredSpacing : null),
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: icon != null
@@ -1012,7 +1012,7 @@ class ChoiceChipRow extends StatelessWidget {
                 Text(
                   opt.label,
                   style: sfPro(
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w600,
                     color: isSelected ? AppColors.primary : AppColors.textPrimary,
                   ),

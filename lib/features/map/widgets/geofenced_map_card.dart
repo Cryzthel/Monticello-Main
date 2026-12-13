@@ -24,7 +24,7 @@ import 'package:monticello_villas_app/core/theme/app_theme.dart';
 // ═══════════════════════════════════════════════════════════════════════════
 
 TextStyle _t({
-  double size = 14,
+  double size = AppFontSize.body,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double height = 1.3,
@@ -365,7 +365,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
               const SizedBox(width: 6),
               Text(label,
                   style: _t(
-                      size: 11.5,
+                      size: AppFontSize.micro,
                       weight: FontWeight.w600,
                       color: AppColors.textPrimary)),
             ],
@@ -452,7 +452,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
               Icon(icon, size: 13, color: color),
               const SizedBox(width: 6),
               Text(label,
-                  style: _t(size: 11, weight: FontWeight.w700, color: color)),
+                  style: _t(size: AppFontSize.micro, weight: FontWeight.w700, color: color)),
             ],
           ),
         ),
@@ -495,7 +495,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
               Expanded(
                 child: Text('Your current location',
                     style: _t(
-                        size: 14,
+                        size: AppFontSize.body,
                         weight: FontWeight.w700,
                         color: AppColors.onGlassPrimary)),
               ),
@@ -512,7 +512,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                     const SizedBox(width: 4),
                     Text(statusLabel,
                         style: _t(
-                            size: 10.5,
+                            size: AppFontSize.micro,
                             weight: FontWeight.w700,
                             color: statusColor)),
                   ],
@@ -541,7 +541,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                       'Live location is unavailable. Check location '
                       'permissions and tap to try again.',
                       style: _t(
-                          size: 11.5,
+                          size: AppFontSize.micro,
                           weight: FontWeight.w500,
                           color: AppColors.primaryDark),
                     ),
@@ -552,13 +552,13 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
           else if (_status == _LiveLocationStatus.outside)
             Text(
               'Your live position is currently outside Monticello Villas.',
-              style: _t(size: 11.5, color: AppColors.onGlassMuted, height: 1.4),
+              style: _t(size: AppFontSize.micro, color: AppColors.onGlassMuted, height: 1.4),
             )
           else
             Text(
               'This map shows your live position within Monticello Villas. '
               'To report an incident at a specific spot, use Report.',
-              style: _t(size: 11.5, color: AppColors.onGlassMuted, height: 1.4),
+              style: _t(size: AppFontSize.micro, color: AppColors.onGlassMuted, height: 1.4),
             ),
         ],
       ),
@@ -579,7 +579,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
         SizedBox(
           width: 86,
           child: Text(label,
-              style: _t(size: 12.5, color: AppColors.onGlassSecondary)),
+              style: _t(size: AppFontSize.caption, color: AppColors.onGlassSecondary)),
         ),
         Expanded(
           child: Text(
@@ -589,12 +589,12 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                 // an unfetched Roboto Mono must degrade to the platform's own
                 // monospace face, not to a font with no metrics.
                 ? GoogleFonts.robotoMono(
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: FontWeight.w600,
                     color: AppColors.onGlassPrimary,
                   ).copyWith(fontFamilyFallback: const ['monospace'])
                 : _t(
-                    size: 12.5,
+                    size: AppFontSize.caption,
                     weight: FontWeight.w600,
                     color: AppColors.onGlassPrimary),
           ),
@@ -653,7 +653,7 @@ class _AvatarMarker extends StatelessWidget {
                   child: Text(
                     initials,
                     style: _t(
-                        size: 16, weight: FontWeight.w700, color: Colors.white),
+                        size: AppFontSize.headline, weight: FontWeight.w700, color: Colors.white),
                   ),
                 ),
         ),

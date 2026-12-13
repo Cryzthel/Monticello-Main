@@ -9,7 +9,7 @@ import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/core/widgets/feed_skeletons.dart';
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -158,12 +158,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ),
             const SizedBox(height: 14),
             Text('No announcements',
-                style: _t(size: 15, weight: FontWeight.w700)),
+                style: _t(size: AppFontSize.callout, weight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
               'New community posts will appear here automatically.',
               textAlign: TextAlign.center,
-              style: _t(size: 12.5, color: AppColors.textSecondary, height: 1.4),
+              style: _t(size: AppFontSize.caption, color: AppColors.textSecondary, height: 1.4),
             ),
           ],
         ),

@@ -93,3 +93,34 @@ flutter:
     - assets/geo/
     - assets/onboarding/
     - assets/sounds/
+
+  # ── GEIST SANS, BUNDLED ────────────────────────────────────────────────────
+  # The app's body/UI face. BUNDLED rather than fetched: `sfPro()` used to
+  # return `GoogleFonts.nunitoSans()`, which names a family and then downloads
+  # the file from fonts.gstatic.com in the background. On a device that is
+  # offline or behind a firewall that download never lands, so every Text in
+  # the app laid out against a family the engine had never been given — the
+  # failure mode the long note at the top of app_theme.dart describes. Five
+  # files in the APK (~640 KB) remove it: the font is present before the first
+  # frame, always.
+  #
+  # Five weights, because that is exactly what lib/ asks for — w400, w500,
+  # w600, w700, w800. Flutter does NOT synthesise an intermediate weight from
+  # a static face; it snaps to the nearest declared one, so a missing w600
+  # would silently render as Bold everywhere a label asked for semibold.
+  # Italics are not bundled: nothing in the app sets FontStyle.italic.
+  #
+  # Geist is SIL Open Font License 1.1 (Vercel) — assets/fonts/OFL.txt.
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Geist-ExtraBold.ttf
+          weight: 800

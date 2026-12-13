@@ -18,7 +18,7 @@ import 'package:monticello_villas_app/features/notifications/widgets/notificatio
 import 'package:monticello_villas_app/core/widgets/feed_skeletons.dart';
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -145,11 +145,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           side: const BorderSide(color: AppColors.innerStroke),
         ),
         title: Text('Delete notification?',
-            style: _t(size: 17, weight: FontWeight.w700)),
+            style: _t(size: AppFontSize.headline, weight: FontWeight.w700)),
         content: Text(
           'It is removed from this list on all your devices. The report or '
           'announcement it points to is not affected.',
-          style: _t(size: 13.5, color: AppColors.textSecondary, height: 1.45),
+          style: _t(size: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.45),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         actions: [
@@ -157,7 +157,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel',
                 style: _t(
-                    size: 14,
+                    size: AppFontSize.body,
                     weight: FontWeight.w600,
                     color: AppColors.textSecondary)),
           ),
@@ -172,7 +172,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             child: Text('Delete',
                 style: _t(
-                    size: 14, weight: FontWeight.w600, color: Colors.white)),
+                    size: AppFontSize.body, weight: FontWeight.w600, color: Colors.white)),
           ),
         ],
       ),
@@ -219,7 +219,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             content: Text(
               'Notification deleted',
               style: _t(
-                  size: 13, weight: FontWeight.w600, color: AppColors.onAccent),
+                  size: AppFontSize.footnote, weight: FontWeight.w600, color: AppColors.onAccent),
             ),
             action: SnackBarAction(
               label: 'Undo',
@@ -390,7 +390,7 @@ class _SectionHeader extends StatelessWidget {
           Text(
             label,
             style: _t(
-              size: 13,
+              size: AppFontSize.footnote,
               weight: FontWeight.w800,
               color: accent ? AppColors.textPrimary : AppColors.textSecondary,
               letterSpacing: -0.1,
@@ -406,7 +406,7 @@ class _SectionHeader extends StatelessWidget {
             child: Text(
               '$count',
               style: _t(
-                size: 10.5,
+                size: AppFontSize.micro,
                 weight: FontWeight.w800,
                 color: tone,
                 height: 1.2,
@@ -460,7 +460,7 @@ class _SeePreviousButton extends StatelessWidget {
                     ? 'Show Fewer Notifications'
                     : 'See Previous Notifications ($hidden)',
                 style: _t(
-                  size: 13,
+                  size: AppFontSize.footnote,
                   weight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
@@ -506,13 +506,13 @@ class _EmptyState extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text('No notifications yet',
-                  style: _t(size: 15, weight: FontWeight.w700)),
+                  style: _t(size: AppFontSize.callout, weight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
                 'Security updates on your reports and new subdivision notices '
                 'will appear here.',
                 textAlign: TextAlign.center,
-                style: _t(size: 12.5, color: AppColors.textSecondary, height: 1.45),
+                style: _t(size: AppFontSize.caption, color: AppColors.textSecondary, height: 1.45),
               ),
             ],
           ),

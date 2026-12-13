@@ -583,7 +583,7 @@ class _SignUpScreenState extends State<SignUpScreen>
               child: Text(
                 message,
                 style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w600,
                     color: Colors.white),
               ),
@@ -796,7 +796,7 @@ class _TermsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final link = sfPro(
-      fontSize: 13,
+      fontSize: AppFontSize.footnote,
       fontWeight: FontWeight.w700,
       color: AuthTokens.brand,
       decoration: TextDecoration.underline,
@@ -837,13 +837,17 @@ class _TermsRow extends StatelessWidget {
             // paragraph, level with nothing. Centring on the first LINE puts
             // it where a reader looks for it.
             //
-            // Computed rather than nudged: the line box is 13pt text at the
-            // 1.45 height the sentence sets, so wrapping the 18pt box in a
+            // Computed rather than nudged: the line box is the sentence's own
+            // size at the 1.45 height it sets, so wrapping the 18pt box in a
             // SizedBox of exactly that height and centring inside it lands
             // the two midlines together whatever the font metrics turn out
             // to be. The `top: 1` guess this replaces was half a point out.
+            //
+            // Both numbers read from the same places the sentence does — the
+            // size from AppFontSize, the 1.45 as the one literal — so a change
+            // to the step cannot leave the tick box behind.
             SizedBox(
-              height: 13 * 1.45,
+              height: AppFontSize.footnote * 1.45,
               child: Center(child: AuthCheckbox(checked: agreed)),
             ),
             const SizedBox(width: 12),
@@ -854,7 +858,7 @@ class _TermsRow extends StatelessWidget {
                   Text.rich(
                     TextSpan(
                       style: sfPro(
-                        fontSize: 13,
+                        fontSize: AppFontSize.footnote,
                         height: 1.45,
                         color: AppColors.textSecondary,
                       ),
@@ -1004,17 +1008,12 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AuthTokens.brand.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(PhosphorIconsFill.gavel,
-                      color: AuthTokens.brand, size: 20),
-                ),
-                const SizedBox(width: 14),
+                // No leading mark. A tinted square holding a gavel sat here;
+                // it is gone with the clause cards and the welcome panel
+                // (2026-12-13, by request). An icon in front of a title is
+                // worth its space when it tells a row apart from the rows
+                // around it — there is one title on this sheet, and the
+                // sentence under it already says what the sheet is for.
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1022,7 +1021,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                       Text(
                         'Terms & Privacy Policy',
                         style: sfPro(
-                          fontSize: 18,
+                          fontSize: AppFontSize.headline,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
@@ -1030,7 +1029,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                       Text(
                         'Please read through to continue',
                         style: sfPro(
-                          fontSize: 13,
+                          fontSize: AppFontSize.footnote,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -1086,7 +1085,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                             child: Text(
                               'Scroll down to read the full terms before accepting.',
                               style: sfPro(
-                                fontSize: 12.5,
+                                fontSize: AppFontSize.caption,
                                 color: AppColors.infoInk,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -1125,7 +1124,7 @@ class _TermsBottomSheetState extends State<_TermsBottomSheet> {
                       ? 'I Accept the Terms & Privacy Policy'
                       : 'Read to Continue',
                   style: sfPro(
-                      fontSize: 15,
+                      fontSize: AppFontSize.callout,
                       fontWeight: FontWeight.w600,
                       color: AppColors.background),
                 ),
@@ -1209,7 +1208,7 @@ class _CredentialsStep extends StatelessWidget {
             Text(
               text,
               style: sfPro(
-                fontSize: 12.5,
+                fontSize: AppFontSize.caption,
                 color: ok ? textPrimary : textSecondary,
                 fontWeight: ok ? FontWeight.w600 : FontWeight.w400,
               ),
@@ -1246,7 +1245,7 @@ class _CredentialsStep extends StatelessWidget {
             'Create Account',
             textAlign: TextAlign.center,
             style: displayFont(
-              fontSize: 26,
+              fontSize: AppFontSize.display,
               fontWeight: FontWeight.w800,
               color: textPrimary,
               letterSpacing: -0.5,
@@ -1257,7 +1256,7 @@ class _CredentialsStep extends StatelessWidget {
             'Set up your credentials to get started.',
             textAlign: TextAlign.center,
             style: sfPro(
-                fontSize: 14, color: textSecondary),
+                fontSize: AppFontSize.body, color: textSecondary),
           ),
           const SizedBox(height: 32),
 
@@ -1427,13 +1426,13 @@ class _CredentialsStep extends StatelessWidget {
             children: [
               Text('Already have an account? ',
                   style: sfPro(
-                      fontSize: 14, color: textSecondary)),
+                      fontSize: AppFontSize.body, color: textSecondary)),
               GestureDetector(
                 onTap: onLogin,
                 child: Text(
                   'Log In',
                   style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w700,
                     color: AuthTokens.brand,
                   ),
@@ -1461,7 +1460,7 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       text,
       style: sfPro(
-        fontSize: 11.5,
+        fontSize: AppFontSize.micro,
         fontWeight: FontWeight.w700,
         color: color,
         letterSpacing: 0.3,
@@ -1570,7 +1569,7 @@ class _PropertyStep extends StatelessWidget {
             'Your Property',
             textAlign: TextAlign.start,
             style: displayFont(
-              fontSize: 26,
+              fontSize: AppFontSize.display,
               fontWeight: FontWeight.w800,
               color: textPrimary,
               letterSpacing: -0.5,
@@ -1582,51 +1581,28 @@ class _PropertyStep extends StatelessWidget {
             'The HOA office checks both before activating your account.',
             textAlign: TextAlign.start,
             style: sfPro(
-                fontSize: 14,
+                fontSize: AppFontSize.body,
                 color: textSecondary,
                 height: 1.5),
           ),
           const SizedBox(height: 28),
 
-          // Phase, Block, Lot: three identical selector cards in one row,
-          // each opening a sheet of real numbers. See property_pickers.dart.
+          // Phase, Block, Lot: three segments of ONE panel, each opening a
+          // sheet of real numbers. See property_pickers.dart for why they
+          // stopped being three separate capsules in a row.
           _FieldLabel(text: 'Property', color: textSecondary),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: PropertyNumberField(
-                  label: 'Phase',
-                  options: phases,
-                  value: phase,
-                  enabled: !loading,
-                  disabledHint: 'No phases are available.',
-                  onChanged: onSelectPhase,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: PropertyNumberField(
-                  label: 'Block',
-                  options: blocks,
-                  value: block,
-                  enabled: !loading,
-                  disabledHint: 'Choose a phase first.',
-                  onChanged: onSelectBlock,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: PropertyNumberField(
-                  label: 'Lot',
-                  options: lots,
-                  value: lot,
-                  enabled: !loading,
-                  disabledHint: 'Choose a block first.',
-                  onChanged: onSelectLot,
-                ),
-              ),
-            ],
+          PropertySelectorGroup(
+            phase: phase,
+            block: block,
+            lot: lot,
+            phases: phases,
+            blocks: blocks,
+            lots: lots,
+            enabled: !loading,
+            onPhaseChanged: onSelectPhase,
+            onBlockChanged: onSelectBlock,
+            onLotChanged: onSelectLot,
           ),
           const SizedBox(height: 22),
 
@@ -1649,7 +1625,7 @@ class _PropertyStep extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'A valid ID, title, lease or utility bill showing your name.',
-            style: sfPro(fontSize: 12.5, color: textSecondary, height: 1.4),
+            style: sfPro(fontSize: AppFontSize.caption, color: textSecondary, height: 1.4),
           ),
           const SizedBox(height: 10),
           ResidencyProofCard(
@@ -1751,7 +1727,7 @@ class _IdSourceSheet extends StatelessWidget {
                 Text(
                   label,
                   style: sfPro(
-                    fontSize: 15,
+                    fontSize: AppFontSize.callout,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
@@ -1780,7 +1756,7 @@ class _IdSourceSheet extends StatelessWidget {
               child: Text(
                 'HOA ID / Proof of Residency',
                 style: sfPro(
-                  fontSize: 13,
+                  fontSize: AppFontSize.footnote,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textSecondary,
                 ),

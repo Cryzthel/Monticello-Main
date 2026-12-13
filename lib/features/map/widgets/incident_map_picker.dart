@@ -877,7 +877,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: sfPro(
-                                          fontSize: 12,
+                                          fontSize: AppFontSize.caption,
                                           color: AppColors.textSecondary,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -910,7 +910,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                           "Couldn't get your location. Check that location "
                           'is on.',
                           style: sfPro(
-                            fontSize: 11.5,
+                            fontSize: AppFontSize.micro,
                             fontWeight: FontWeight.w500,
                             color: AppColors.textSecondary,
                             height: 1.35,
@@ -943,7 +943,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                             Text(
                               'Out of coverage',
                               style: sfPro(
-                                fontSize: 12,
+                                fontSize: AppFontSize.caption,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.danger,
                               ),
@@ -956,7 +956,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                               'Incidents can only be reported inside Monticello '
                               'Villas. Pin moved to the nearest point inside.',
                               style: sfPro(
-                                fontSize: 11,
+                                fontSize: AppFontSize.micro,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textSecondary,
                                 height: 1.35,

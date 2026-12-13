@@ -6,9 +6,24 @@ import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/core/widgets/page_title_bar.dart';
 import 'package:monticello_villas_app/features/legal/legal_content.dart';
 
-/// One legal document laid out for reading on a phone: a title block with
-/// the "Last Updated" date, an intro, then numbered sections with bold
-/// headings, comfortable paragraph spacing and real bullet lists.
+/// One legal document laid out for reading on a phone: the "Last Updated"
+/// date, then the clauses as plain running text — a heading, its paragraphs,
+/// air, the next heading.
+///
+/// ── NO BOXES, NO BADGES, NO WELCOME ───────────────────────────────────────
+/// Every clause used to sit in its own outlined card, and the document opened
+/// with a tinted panel carrying a shield mark and a "Please read carefully"
+/// label over a welcome paragraph. All three are gone (2026-12-13, by
+/// request), and what replaced them is nothing: spacing and weight.
+///
+/// The reason that reads better rather than merely plainer: a card is a
+/// container, and a container says "this is a separate object you may consider
+/// on its own". Twenty-odd of them in a row said it twenty-odd times about
+/// clauses that are one continuous agreement, and each one spent 32pt of a
+/// phone's width on padding and a hairline that carried no information. A
+/// heading at [AppFontSize.headline] over body at [AppFontSize.callout]
+/// separates the same clauses using the thing the eye reads anyway, and the
+/// full measure goes back to the text.
 ///
 /// Not scrollable by itself, so the Settings reader and the sign-up sheet
 /// (which needs its own scroll controller for the read-to-the-end gate) can
@@ -25,23 +40,29 @@ class LegalDocumentBody extends StatelessWidget {
   /// The Settings reader already names the document in its header bar.
   final bool showTitle;
 
-  /// 15 / 1.65. Justified text needs the extra leading more than ragged
-  /// text does: stretched word gaps make a line read looser, and tight
-  /// leading under it turns the page grey.
+  /// 15 / 1.65. The app's one piece of long-form reading, so it takes the
+  /// scale's reading step rather than its default: [AppFontSize.body] is right
+  /// for a row or a label glanced at once and too tight for forty consecutive
+  /// paragraphs. The leading does most of the work now that no card is holding
+  /// the clauses apart.
   static TextStyle get _bodyStyle => sfPro(
-        fontSize: 14.5,
+        fontSize: AppFontSize.callout,
         color: AppColors.textSecondary,
-        height: 1.6,
+        height: 1.65,
       );
 
-  /// Every block of running text is justified, by request, so the two
-  /// documents set as documents. Flutter leaves each paragraph's LAST line
-  /// ragged, which is what keeps a short closing line from being stretched
-  /// across the page. Headings stay left-aligned: they are labels, and
-  /// justifying a one-line heading does nothing but space it out.
-  /// Left-aligned, not justified (2026-10-29): in a card's narrower column,
-  /// justification opens rivers of space between words.
+  /// Headings stay left-aligned: they are labels, and justifying a one-line
+  /// heading does nothing but space it out. Body is left-aligned too
+  /// (2026-10-29) — justification opened rivers of space between words.
   static const TextAlign bodyAlign = TextAlign.start;
+
+  /// Between the last line of one clause and the next clause's heading.
+  ///
+  /// This is the number the cards used to stand in for, so it is the one that
+  /// has to be right. 28 is twice the gap INSIDE a clause (14, between its own
+  /// paragraphs), which is the proportion that makes a heading read as
+  /// belonging to the text below it rather than floating between two blocks.
+  static const double _sectionGap = 28;
 
   @override
   Widget build(BuildContext context) {
@@ -53,116 +74,30 @@ class LegalDocumentBody extends StatelessWidget {
           Text(
             doc.title,
             style: sfPro(
-              fontSize: 20,
+              fontSize: AppFontSize.title,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
         ],
         if (doc.lastUpdated != null)
           Text(
             'Last Updated: ${doc.lastUpdated}',
             style: sfPro(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+              fontSize: AppFontSize.footnote,
+              fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
             ),
           ),
-        if (showTitle || doc.lastUpdated != null) const SizedBox(height: 16),
-        if (doc.intro != null) ...[
-          _IntroCard(text: doc.intro!, bodyStyle: _bodyStyle),
-          const SizedBox(height: 16),
-        ],
-        // Each section in its own card (2026-10-29, by request), so a long
-        // document reads as a set of short, separate topics.
+        if (showTitle || doc.lastUpdated != null)
+          const SizedBox(height: _sectionGap),
         for (var i = 0; i < doc.sections.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
-          _SectionCard(child: _Section(section: doc.sections[i], bodyStyle: _bodyStyle)),
+          if (i > 0) const SizedBox(height: _sectionGap),
+          _Section(section: doc.sections[i], bodyStyle: _bodyStyle),
         ],
       ],
-    );
-  }
-}
-
-/// The document's welcome, as the lead card (2026-10-30, by request): a
-/// tinted panel with a shield mark and a short label over the intro (not the
-/// title, which the page may already show), set apart
-/// from the plain section cards that follow it.
-class _IntroCard extends StatelessWidget {
-  const _IntroCard({required this.text, required this.bodyStyle});
-
-  final String text;
-  final TextStyle bodyStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.accentPrimary.withValues(alpha: 0.10),
-            AppColors.accentPrimary.withValues(alpha: 0.03),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.accentPrimary.withValues(alpha: 0.18)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryDark,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.verified_user_rounded, size: 18, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Please read carefully',
-                  style: sfPro(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(text, style: bodyStyle.copyWith(color: AppColors.textPrimary), textAlign: LegalDocumentBody.bodyAlign),
-        ],
-      ),
-    );
-  }
-}
-
-/// The card each section sits in: white, a neutral hairline, the app's card
-/// radius.
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.borderNeutral),
-      ),
-      child: child,
     );
   }
 }
@@ -173,15 +108,24 @@ class _Section extends StatelessWidget {
   final LegalSection section;
   final TextStyle bodyStyle;
 
+  /// Between a clause's own paragraphs, and between its heading and its first
+  /// one. Half [LegalDocumentBody._sectionGap].
+  static const double _blockGap = 14;
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // "1. Acceptance of Terms" — the number is part of the heading's own
+        // text, as the HOA wrote it. It is deliberately NOT lifted out into a
+        // numbered chip beside the heading: that was the badge this pass
+        // removed, and it turned a legal reference a resident can quote
+        // ("clause 3") into decoration sitting outside the sentence.
         Text(
           section.heading,
           style: sfPro(
-            fontSize: 16,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.25,
             color: AppColors.textPrimary,
@@ -189,7 +133,7 @@ class _Section extends StatelessWidget {
           ),
         ),
         for (final block in section.blocks) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: _blockGap),
           if (block.bullets != null)
             _Bullets(items: block.bullets!, style: bodyStyle)
           else
@@ -209,24 +153,29 @@ class _Bullets extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.only(left: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < items.length; i++)
             Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Centred on the first line: 15px text at 1.65 leading is a
-                  // 24.75px line, so a 6px dot sits ~9.4px down.
+                  // 24.75px line, so a 5px dot sits ~9.9px down.
+                  //
+                  // Slate, not emerald. The dots used to be the brand colour;
+                  // with the cards gone there is nothing else tinted on the
+                  // page, and twenty green dots down a policy were the
+                  // loudest thing on a screen of grey text.
                   Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(top: 9.4, right: 12),
+                    width: 5,
+                    height: 5,
+                    margin: const EdgeInsets.only(top: 9.9, right: 12),
                     decoration: const BoxDecoration(
-                      color: AppColors.accentPrimary,
+                      color: AppColors.textMuted,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -318,10 +267,12 @@ class LegalDocumentScreen extends StatelessWidget {
             const Divider(height: 1, color: AppColors.borderNeutral),
             Expanded(
               child: SingleChildScrollView(
-                // The app's 16pt gutters: the cards inside add their own
-                // padding, which keeps the reading measure short.
+                // 20pt side gutters rather than the app's 16: with the clause
+                // cards gone nothing insets the text any more, and a 15px line
+                // run edge to edge on a 390pt phone is past the measure that
+                // stays comfortable to read.
                 padding: EdgeInsets.fromLTRB(
-                    16, 20, 16, MediaQuery.paddingOf(context).bottom + 48),
+                    20, 20, 20, MediaQuery.paddingOf(context).bottom + 48),
                 child: LegalDocumentBody(document: document, showTitle: false),
               ),
             ),

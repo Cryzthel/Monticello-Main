@@ -75,7 +75,7 @@ class HistoryRow extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: sfPro(
-                              fontSize: 14,
+                              fontSize: AppFontSize.body,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                               letterSpacing: -0.15,
@@ -89,7 +89,7 @@ class HistoryRow extends StatelessWidget {
                           child: Text(
                             stamp(at),
                             style: sfPro(
-                              fontSize: 10.5,
+                              fontSize: AppFontSize.micro,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textMuted,
                               height: 1.2,
@@ -104,7 +104,7 @@ class HistoryRow extends StatelessWidget {
                       detail,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: sfPro(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                      style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textSecondary, height: 1.4),
                     ),
                     const SizedBox(height: 8),
                     Container(
@@ -117,7 +117,7 @@ class HistoryRow extends StatelessWidget {
                       child: Text(
                         statusLabel,
                         style: sfPro(
-                          fontSize: 10.5,
+                          fontSize: AppFontSize.micro,
                           fontWeight: FontWeight.w700,
                           color: ink,
                           letterSpacing: 0.1,

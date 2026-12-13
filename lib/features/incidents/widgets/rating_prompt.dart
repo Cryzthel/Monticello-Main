@@ -195,14 +195,14 @@ class _RatingSheetState extends State<_RatingSheet> {
             Text(
               'How did security do?',
               style: sfPro(
-                  fontSize: 18,
+                  fontSize: AppFontSize.headline,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary),
             ),
             const SizedBox(height: 4),
             Text(
               '$reference · ${incident.title.isNotEmpty ? incident.title : incident.category} · resolved by $guard',
-              style: sfPro(fontSize: 13, color: AppColors.textSecondary),
+              style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 18),
             Row(
@@ -234,7 +234,7 @@ class _RatingSheetState extends State<_RatingSheet> {
               child: Text(
                 _stars == 0 ? 'Tap a star' : _starLabels[_stars - 1],
                 style: sfPro(
-                  fontSize: 13,
+                  fontSize: AppFontSize.footnote,
                   fontWeight: FontWeight.w600,
                   color:
                       _stars == 0 ? AppColors.textMuted : AppColors.textPrimary,
@@ -258,7 +258,7 @@ class _RatingSheetState extends State<_RatingSheet> {
             if (_error != null) ...[
               const SizedBox(height: 4),
               Text(_error!,
-                  style: sfPro(fontSize: 12.5, color: AppColors.danger)),
+                  style: sfPro(fontSize: AppFontSize.caption, color: AppColors.danger)),
             ],
             const SizedBox(height: 8),
             Row(
@@ -270,7 +270,7 @@ class _RatingSheetState extends State<_RatingSheet> {
                     child: Text(
                       'Not now',
                       style: sfPro(
-                          fontSize: 15,
+                          fontSize: AppFontSize.callout,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary),
                     ),
@@ -295,7 +295,7 @@ class _RatingSheetState extends State<_RatingSheet> {
                       child: Text(
                         _saving ? 'Sending…' : 'Submit rating',
                         style: sfPro(
-                            fontSize: 15,
+                            fontSize: AppFontSize.callout,
                             fontWeight: FontWeight.w600,
                             color: AppColors.background),
                       ),

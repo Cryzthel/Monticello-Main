@@ -159,7 +159,7 @@ class _StagePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(stage.label,
-          style: sfPro(fontSize: 11, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.2)),
+          style: sfPro(fontSize: AppFontSize.micro, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.2)),
     );
   }
 }
@@ -244,21 +244,21 @@ class _SosTimelineSheetState extends State<_SosTimelineSheet> {
               Align(alignment: Alignment.centerLeft, child: _StagePill(stage: r.stage, color: _stageColor(r.stage))),
               const SizedBox(height: 10),
               Text('SOS alert',
-                  style: sfPro(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textPrimary, letterSpacing: -0.3)),
+                  style: sfPro(fontSize: AppFontSize.title, fontWeight: FontWeight.w700, color: AppColors.textPrimary, letterSpacing: -0.3)),
               const SizedBox(height: 4),
               Text(
                 'Sent ${DateFormat('EEEE, MMM d, yyyy • h:mm a').format(r.raisedAt)}',
-                style: sfPro(fontSize: 13, color: AppColors.textSecondary),
+                style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary),
               ),
               if (r.place != null) ...[
                 const SizedBox(height: 2),
-                Text(r.place!, style: sfPro(fontSize: 13, color: AppColors.textSecondary)),
+                Text(r.place!, style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary)),
               ],
               const SizedBox(height: 20),
               const Divider(height: 1, color: AppColors.borderNeutralSoft),
               const SizedBox(height: 20),
               Text('Status Timeline',
-                  style: sfPro(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.onGlassMuted, letterSpacing: 0.7)),
+                  style: sfPro(fontSize: AppFontSize.footnote, fontWeight: FontWeight.w700, color: AppColors.onGlassMuted, letterSpacing: 0.7)),
               const SizedBox(height: 18),
               if (r.stage == SosStage.waiting)
                 Container(
@@ -271,7 +271,7 @@ class _SosTimelineSheetState extends State<_SosTimelineSheet> {
                   child: Text(
                     'Saved on this phone without signal. It sends itself when you are back online; '
                     'the guardhouse has not received it yet.',
-                    style: sfPro(fontSize: 12.5, color: AppColors.warningInk, height: 1.45),
+                    style: sfPro(fontSize: AppFontSize.caption, color: AppColors.warningInk, height: 1.45),
                   ),
                 ),
               // No reference footer (2026-10-30, by request).
@@ -377,7 +377,7 @@ class SosStatusTimeline extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(title,
                           style: sfPro(
-                            fontSize: 14,
+                            fontSize: AppFontSize.body,
                             fontWeight: on ? FontWeight.w700 : FontWeight.w500,
                             color: on ? AppColors.onGlassPrimary : AppColors.onGlassSecondary,
                           )),
@@ -385,7 +385,7 @@ class SosStatusTimeline extends StatelessWidget {
                   ),
                   Text(detail,
                       style: sfPro(
-                        fontSize: 12,
+                        fontSize: AppFontSize.caption,
                         height: 1.35,
                         color: active ? AppColors.success : (on ? AppColors.onGlassSecondary : AppColors.onGlassMuted),
                         fontWeight: active ? FontWeight.w600 : FontWeight.w400,
@@ -399,7 +399,7 @@ class SosStatusTimeline extends StatelessWidget {
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(DateFormat('MMM d • h:mm a').format(time),
-                          style: sfPro(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.success)),
+                          style: sfPro(fontSize: AppFontSize.micro, fontWeight: FontWeight.w600, color: AppColors.success)),
                     ),
                   ],
                   if (notes != null) ...[
@@ -411,7 +411,7 @@ class SosStatusTimeline extends StatelessWidget {
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                       ),
                       child: Text('Guard notes: $notes',
-                          style: sfPro(fontSize: 12, color: AppColors.onGlassSecondary, height: 1.4)),
+                          style: sfPro(fontSize: AppFontSize.caption, color: AppColors.onGlassSecondary, height: 1.4)),
                     ),
                   ],
                 ],

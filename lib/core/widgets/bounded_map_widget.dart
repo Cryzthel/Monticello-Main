@@ -182,7 +182,7 @@ class _MapPlaceholder extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: sfPro(fontSize: 12.5, color: AppColors.textSecondary),
+              style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textSecondary),
             ),
           ],
         ),

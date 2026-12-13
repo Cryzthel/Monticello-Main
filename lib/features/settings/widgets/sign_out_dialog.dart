@@ -73,7 +73,7 @@ class SignOutDialog extends StatelessWidget {
                         'Log out?',
                         textAlign: TextAlign.center,
                         style: sfPro(
-                          fontSize: 19,
+                          fontSize: AppFontSize.title,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
                           color: AppColors.textPrimary,
@@ -84,7 +84,7 @@ class SignOutDialog extends StatelessWidget {
                         'Are you sure you want to log out?',
                         textAlign: TextAlign.center,
                         style: sfPro(
-                          fontSize: 14.5,
+                          fontSize: AppFontSize.body,
                           height: 1.45,
                           color: AppColors.textSecondary,
                         ),
@@ -141,7 +141,7 @@ class _DialogButton extends StatelessWidget {
     final text = Text(
       label,
       style: sfPro(
-        fontSize: 15,
+        fontSize: AppFontSize.callout,
         fontWeight: FontWeight.w600,
         color: filled ? Colors.white : AppColors.textPrimary,
       ),

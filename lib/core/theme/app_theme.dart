@@ -8,22 +8,19 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Fonts that are guaranteed to be present on the device.
 ///
-/// This list is the difference between "the app looks slightly different" and
-/// "the app renders nothing".
+/// Kept after the move to a bundled face, for two reasons that have nothing to
+/// do with downloads: a bundled font still has gaps (Geist covers Latin, Greek
+/// and Cyrillic — a CJK name pasted into a field, or an emoji in an
+/// announcement, resolves here), and [displayFont] is still fetched at runtime.
 ///
-/// `GoogleFonts.nunitoSans()` returns a TextStyle whose `fontFamily` is Nunito
-/// Sans and then fetches the actual font file from fonts.gstatic.com in the
-/// background. Nothing in this project bundles it — there is no `fonts:`
-/// section in pubspec.yaml and no `assets/google_fonts/` directory — so on a
-/// device that is offline, on a throttled connection, or behind a firewall,
-/// that family never becomes available. Every `Text` in the app is then asked
-/// to lay out in a font that does not exist, with no fallback specified, and
-/// the result is glyphs with no metrics: containers, borders and glass panels
-/// still paint, but their text content collapses to nothing.
-///
-/// Naming a concrete fallback chain removes that failure mode entirely. The
-/// text renders in the platform's own UI font instead, which is a cosmetic
-/// downgrade rather than an unusable screen.
+/// The history this list was written for: `sfPro()` used to return
+/// `GoogleFonts.nunitoSans()`, which names a family and then fetches the file
+/// from fonts.gstatic.com in the background. Nothing bundled it, so on a device
+/// that was offline or behind a firewall the family never became available and
+/// every `Text` in the app laid out against a font that did not exist —
+/// containers and borders still painted, their text collapsed to nothing. The
+/// body face is now in the APK (see `fonts:` in pubspec.yaml), so that failure
+/// mode is gone rather than merely softened.
 const List<String> kFontFallbacks = <String>[
   'Roboto', // Android
   '.SF UI Text', // iOS
@@ -31,26 +28,94 @@ const List<String> kFontFallbacks = <String>[
   'sans-serif', // generic, always resolvable
 ];
 
+/// The bundled body/UI family — **Geist Sans**.
+///
+/// One name, in one place, because it is written into every text style the app
+/// builds. Declared in pubspec.yaml at weights 400/500/600/700/800.
+const String kBodyFontFamily = 'Geist';
+
+/// ─────────────────────── THE TYPE SCALE ───────────────────────
+///
+/// ── WHY THIS EXISTS ───────────────────────────────────────────────────────
+/// `fontSize:` was written as a bare number at ~270 call sites, across
+/// TWENTY-THREE distinct values: 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13,
+/// 13.5, 14, 14.5, 15, 16, 17, 18, 19, 20, 21, 26, 28, 54. Six of those are
+/// half-steps and several differ from a neighbour by half a point — a
+/// difference nobody can see and no reader can use, but one that guarantees
+/// two labels of the same rank on two screens are set differently. Hierarchy
+/// stops meaning anything when the steps are smaller than the noise.
+///
+/// These are the nine sizes the app is allowed to set, tuned to the proportions
+/// iOS uses for its own UI text (SF Pro: 11 / 12 / 13 / 15 / 17 / 20 / 22 / 28)
+/// with Geist's slightly taller x-height taken into account — Geist at 14 reads
+/// about as large as SF Pro at 15, which is why [body] sits at 14 rather than
+/// 15 and still clears the 11pt minimum for comfortable reading by a wide
+/// margin.
+///
+/// A new text style picks the step that matches its RANK. If none fits, the
+/// answer is that the screen has too many ranks, not that the scale needs a
+/// tenth value.
+class AppFontSize {
+  AppFontSize._();
+
+  /// 11 — the floor. Overlines, counters on a badge, the smallest metadata.
+  /// Nothing in the app may be set smaller: below this, text on a 5" phone in
+  /// daylight is decoration.
+  static const double micro = 11;
+
+  /// 12 — captions, timestamps, chip and pill labels, helper text.
+  static const double caption = 12;
+
+  /// 13 — secondary lines: a card's supporting sentence, a field's hint, the
+  /// description under an option.
+  static const double footnote = 13;
+
+  /// 14 — THE DEFAULT. Body copy, list rows, input text, form labels, button
+  /// labels inside a row. If a style does not know which step it wants, it
+  /// wants this one.
+  static const double body = 14;
+
+  /// 15 — emphasised body: a primary button's label, a row's leading value,
+  /// long-form reading (the legal documents).
+  static const double callout = 15;
+
+  /// 17 — the title of a card, a sheet or a modal; a section heading inside
+  /// running text.
+  static const double headline = 17;
+
+  /// 20 — a screen's own title, and the one-line answer a screen exists to
+  /// show (the chosen Phase/Block/Lot, a status word).
+  static const double title = 20;
+
+  /// 24 — the largest heading on an auth screen ("Create your account").
+  /// Display face only; see [displayFont].
+  static const double display = 24;
+
+  /// 28 — the splash wordmark and the SOS countdown. One element per screen,
+  /// never two.
+  static const double hero = 28;
+}
+
 /// The app's UI text style. Despite the name — kept so that every one of the
-/// ~1,900 existing call sites keeps working — it resolves to **Nunito Sans**.
+/// ~1,900 existing call sites keeps working — it resolves to **Geist Sans**,
+/// from the bundled files declared in pubspec.yaml.
 ///
-/// ── WHY NUNITO SANS, AND NOT INTER ────────────────────────────────────────
-/// Because that is what the web portals actually render. Their `--font-sans`
-/// token points at `--font-effra`, whose first family is "Nunito Sans" with
-/// Inter only as the FALLBACK behind it (see the long note on that token in
-/// web-portal/packages/shared/src/styles/index.css). Effra is the brief's
-/// face; it is licensed per-seat with a separate web-embedding fee, so Nunito
-/// Sans stands in for it there, chosen as a humanist substitute that holds up
-/// at 11-14px where a geometric face like Poppins does not.
+/// ── WHY GEIST, AND WHY BUNDLED ────────────────────────────────────────────
+/// Because that is what the web portals render. Their body face moved to Geist
+/// on 2026-12-12 (`--font-sans` in
+/// web-portal/packages/shared/src/styles/index.css); this is the mobile half
+/// of that change, so the two platforms are one typeface rather than
+/// approximately one. Geist is also the right shape for the job on its own
+/// terms: a neutral grotesque with a tall x-height and open apertures, drawn
+/// for interface text, which is what holds up at the 11-15px this app mostly
+/// sets — and it carries real 500/600 weights, which is what the form labels
+/// and row values here lean on to build hierarchy without changing size.
 ///
-/// So "match the web" and "use Inter" are different instructions, and this
-/// takes the first. Setting Inter here would put mobile on a face the portals
-/// only fall back to, which is drift dressed up as parity. If the product
-/// should instead be Inter everywhere, the change belongs in that CSS token
-/// AND in this one line — not in this one line alone.
-///
-/// Falls back to the platform UI font when google_fonts cannot fetch; see
-/// [kFontFallbacks].
+/// It is BUNDLED, not fetched. This function used to return
+/// `GoogleFonts.nunitoSans()` and the font file arrived over the network after
+/// first paint; see [kFontFallbacks] for what that cost. There is no `try`
+/// around a network call any more because there is no network call: naming a
+/// family that ships in the APK cannot fail.
 TextStyle sfPro({
   TextStyle? textStyle,
   Color? color,
@@ -72,8 +137,12 @@ TextStyle sfPro({
   TextDecorationStyle? decorationStyle,
   double? decorationThickness,
 }) {
-  // Built first so it can be returned as-is if google_fonts is unusable.
-  final base = TextStyle(
+  // `textStyle` is merged ON TOP of the family, and then the family is set
+  // again below — deliberately. A caller passing `textStyle:` is asking for a
+  // colour, a weight or a decoration from an existing style; it must not be
+  // able to drag another font family in with it, which is how a screen ends up
+  // rendering in Roboto while every screen around it renders in Geist.
+  return TextStyle(
     color: color,
     backgroundColor: backgroundColor,
     fontSize: fontSize,
@@ -92,39 +161,12 @@ TextStyle sfPro({
     decorationColor: decorationColor,
     decorationStyle: decorationStyle,
     decorationThickness: decorationThickness,
+    fontFamily: kBodyFontFamily,
     fontFamilyFallback: kFontFallbacks,
-  ).merge(textStyle);
-
-  try {
-    return GoogleFonts.nunitoSans(
-      textStyle: textStyle,
-      color: color,
-      backgroundColor: backgroundColor,
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      fontStyle: fontStyle,
-      letterSpacing: letterSpacing,
-      wordSpacing: wordSpacing,
-      textBaseline: textBaseline,
-      height: height,
-      locale: locale,
-      foreground: foreground,
-      background: background,
-      shadows: shadows,
-      fontFeatures: fontFeatures,
-      decoration: decoration,
-      decorationColor: decorationColor,
-      decorationStyle: decorationStyle,
-      decorationThickness: decorationThickness,
-      // The load-bearing addition. Without this the returned style names
-      // Nunito Sans and nothing else, so an unfetched font leaves the engine
-      // with no metrics to lay out against.
-    ).copyWith(fontFamilyFallback: kFontFallbacks);
-  } catch (_) {
-    // google_fonts throws outright when runtime fetching is disabled and the
-    // font is not bundled. Text must never depend on that succeeding.
-    return base;
-  }
+  ).merge(textStyle).copyWith(
+        fontFamily: kBodyFontFamily,
+        fontFamilyFallback: kFontFallbacks,
+      );
 }
 
 /// The DISPLAY face — Plus Jakarta Sans — for the single largest heading on a
@@ -176,7 +218,7 @@ TextStyle displayFont({
 }
 
 TextStyle _sf({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color? color,
   double letterSpacing = -0.2,
@@ -741,9 +783,11 @@ class AppIconSize {
   static const double xl = 36;
 }
 
+/// The named styles. Every size here is a step of [AppFontSize] — this class
+/// is the scale wearing semantic names, not a second opinion about it.
 class AppText {
   static TextStyle get display => _sf(
-        size: 28,
+        size: AppFontSize.hero,
         weight: FontWeight.w700,
         color: AppColors.textPrimary,
         letterSpacing: -0.5,
@@ -751,7 +795,7 @@ class AppText {
       );
 
   static TextStyle get headline => _sf(
-        size: 22,
+        size: AppFontSize.title,
         weight: FontWeight.w700,
         color: AppColors.textPrimary,
         letterSpacing: -0.3,
@@ -759,7 +803,7 @@ class AppText {
       );
 
   static TextStyle get title => _sf(
-        size: 17,
+        size: AppFontSize.headline,
         weight: FontWeight.w600,
         color: AppColors.textPrimary,
         letterSpacing: -0.2,
@@ -767,7 +811,7 @@ class AppText {
       );
 
   static TextStyle get subtitle => _sf(
-        size: 15,
+        size: AppFontSize.callout,
         weight: FontWeight.w600,
         color: AppColors.textPrimary,
         letterSpacing: -0.15,
@@ -775,7 +819,7 @@ class AppText {
       );
 
   static TextStyle get body => _sf(
-        size: 14,
+        size: AppFontSize.body,
         weight: FontWeight.w400,
         color: AppColors.textSecondary,
         letterSpacing: -0.1,
@@ -783,7 +827,7 @@ class AppText {
       );
 
   static TextStyle get bodyStrong => _sf(
-        size: 14,
+        size: AppFontSize.body,
         weight: FontWeight.w600,
         color: AppColors.textPrimary,
         letterSpacing: -0.1,
@@ -791,7 +835,7 @@ class AppText {
       );
 
   static TextStyle get caption => _sf(
-        size: 12,
+        size: AppFontSize.caption,
         weight: FontWeight.w500,
         color: AppColors.textMuted,
         letterSpacing: 0,
@@ -799,7 +843,7 @@ class AppText {
       );
 
   static TextStyle get overline => _sf(
-        size: 11,
+        size: AppFontSize.micro,
         weight: FontWeight.w600,
         color: AppColors.textMuted,
         letterSpacing: 0.6,
@@ -807,7 +851,7 @@ class AppText {
       );
 
   static TextStyle get button => _sf(
-        size: 15,
+        size: AppFontSize.callout,
         weight: FontWeight.w600,
         letterSpacing: -0.1,
       );
@@ -832,16 +876,23 @@ class AppTheme {
   /// preference is read but has never been wired to MaterialApp.
   static ThemeData get darkTheme {
     final base = ThemeData.light(useMaterial3: true);
-    // Same reasoning as sfPro: every Material text style must name a fallback
-    // that actually exists on the device, or an unfetched webfont leaves the
-    // whole theme laying out against a font that was never registered.
-    TextTheme textBase;
-    try {
-      textBase = GoogleFonts.nunitoSansTextTheme(base.textTheme)
-          .apply(fontFamilyFallback: kFontFallbacks);
-    } catch (_) {
-      textBase = base.textTheme.apply(fontFamilyFallback: kFontFallbacks);
-    }
+    // ── THE DEFAULT FACE FOR EVERYTHING NOBODY STYLED ────────────────────
+    // `.apply(fontFamily:)` rewrites all fourteen Material text styles in one
+    // pass, so a widget the app never touched — a DatePicker's day numbers, a
+    // Material dialog's body, a TextField's counter, the SnackBar text any
+    // `showSnackBar` without an explicit style produces — comes out in Geist
+    // like the rest of the app, instead of in Roboto. `fontFamily` and
+    // `fontFamilyFallback` must be applied together: setting the family alone
+    // leaves no chain behind it for a glyph Geist does not carry.
+    //
+    // `fontSizeFactor: 1.0` is NOT passed and must not be: Material's own
+    // sizes (bodyMedium is 14, titleMedium 16) already sit on the app's scale
+    // closely enough, and scaling them would move every unstyled widget
+    // relative to the ~270 call sites that name a size outright.
+    final textBase = base.textTheme.apply(
+      fontFamily: kBodyFontFamily,
+      fontFamilyFallback: kFontFallbacks,
+    );
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: base.colorScheme.copyWith(
@@ -927,12 +978,12 @@ class AppTheme {
         fillColor: AppColors.inputFill,
         hintStyle: sfPro(
           color: AppColors.textMuted,
-          fontSize: 14,
+          fontSize: AppFontSize.body,
           letterSpacing: -0.1,
         ),
         labelStyle: sfPro(
           color: AppColors.textSecondary,
-          fontSize: 13,
+          fontSize: AppFontSize.footnote,
           fontWeight: FontWeight.w500,
         ),
         contentPadding: const EdgeInsets.symmetric(
@@ -986,7 +1037,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accentPrimary,
           textStyle: sfPro(
-            fontSize: 13,
+            fontSize: AppFontSize.footnote,
             fontWeight: FontWeight.w600,
           ),
         ),

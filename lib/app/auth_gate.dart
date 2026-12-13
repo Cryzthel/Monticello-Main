@@ -434,7 +434,7 @@ class _StartupMessage extends StatelessWidget {
                 title,
                 textAlign: TextAlign.center,
                 style: sfPro(
-                  fontSize: 19,
+                  fontSize: AppFontSize.title,
                   fontWeight: FontWeight.w700,
                   color: AppColors.onGlassPrimary,
                 ),
@@ -445,7 +445,7 @@ class _StartupMessage extends StatelessWidget {
                   message!,
                   textAlign: TextAlign.center,
                   style: sfPro(
-                    fontSize: 13.5,
+                    fontSize: AppFontSize.footnote,
                     height: 1.45,
                     color: AppColors.onGlassSecondary,
                   ),

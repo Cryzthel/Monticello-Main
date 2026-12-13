@@ -95,7 +95,7 @@ class NotificationDetailModal extends StatelessWidget {
           Text(
             n.headline,
             style: sfPro(
-              fontSize: 20,
+              fontSize: AppFontSize.title,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
               letterSpacing: -0.4,
@@ -112,7 +112,7 @@ class NotificationDetailModal extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 DateFormat("MMM d, yyyy 'at' h:mm a").format(n.at.toLocal()),
-                style: sfPro(fontSize: 12, color: AppColors.textMuted),
+                style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -137,7 +137,7 @@ class NotificationDetailModal extends StatelessWidget {
           SelectableText(
             n.detail,
             style: sfPro(
-              fontSize: 14.5,
+              fontSize: AppFontSize.body,
               color: AppColors.textSecondary,
               height: 1.6,
             ),
@@ -172,7 +172,7 @@ class _Chip extends StatelessWidget {
           ],
           Text(
             label,
-            style: sfPro(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+            style: sfPro(fontSize: AppFontSize.caption, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),

@@ -380,9 +380,16 @@ class LiveLocationMarker {
     Color color,
     double pixelRatio,
   ) {
-    // sfPro() is deliberately NOT used: it may resolve to a Google font that
-    // has not been fetched, and an unresolved family rasterises to nothing. A
-    // bitmap baked with invisible text cannot be recovered from at runtime.
+    // The app's face, named directly rather than through sfPro() — this style
+    // takes a pre-multiplied pixel size, which sfPro's named arguments would
+    // only pass through.
+    //
+    // It was previously left unfamilied on purpose: the body face used to
+    // arrive over the network, and an unfetched family rasterises to nothing —
+    // a bitmap baked with invisible text cannot be recovered from at runtime.
+    // Geist is bundled now (see pubspec.yaml), so it is present before the
+    // first marker is ever painted and the marker label can match every other
+    // label in the app instead of falling to the platform font.
     final painter = TextPainter(
       text: TextSpan(
         text: value,
@@ -391,6 +398,7 @@ class LiveLocationMarker {
           fontWeight: weight,
           color: color,
           height: 1.25,
+          fontFamily: kBodyFontFamily,
           fontFamilyFallback: kFontFallbacks,
         ),
       ),

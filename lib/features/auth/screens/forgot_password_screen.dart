@@ -14,7 +14,7 @@ import 'package:monticello_villas_app/features/auth/widgets/auth_controls.dart';
 import 'package:monticello_villas_app/features/auth/widgets/otp_pin_input.dart';
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -132,7 +132,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Text(
                 message,
                 style: sfPro(
-                    fontSize: 14,
+                    fontSize: AppFontSize.body,
                     color: AppColors.background,
                     fontWeight: FontWeight.w500),
               ),
@@ -362,7 +362,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   Expanded(
                     child: Text(
                       'Forgot Password',
-                      style: _t(size: 18, weight: FontWeight.w700, letterSpacing: -0.3),
+                      style: _t(size: AppFontSize.headline, weight: FontWeight.w700, letterSpacing: -0.3),
                     ),
                   ),
                 ],
@@ -409,7 +409,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             ? 'Enter Code'
                             : 'New Password',
                     textAlign: TextAlign.start,
-                    style: _t(size: 24, weight: FontWeight.w700, letterSpacing: -0.3),
+                    style: _t(size: AppFontSize.display, weight: FontWeight.w700, letterSpacing: -0.3),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -422,7 +422,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             : 'Create a strong new password for your account.',
                     textAlign: TextAlign.start,
                     style: _t(
-                        size: 14, color: AppColors.textSecondary, height: 1.5),
+                        size: AppFontSize.body, color: AppColors.textSecondary, height: 1.5),
                   ),
                   const SizedBox(height: 36),
 
@@ -439,7 +439,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text('Remember your password? ',
-                            style: _t(size: 14, color: AppColors.textSecondary)),
+                            style: _t(size: AppFontSize.body, color: AppColors.textSecondary)),
                         GestureDetector(
                           onTap: _sending
                               ? null
@@ -447,7 +447,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           child: Text(
                             'Back to Login',
                             style: _t(
-                                size: 14,
+                                size: AppFontSize.body,
                                 color: AppColors.primary,
                                 weight: FontWeight.w700),
                           ),
@@ -535,7 +535,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: _t(
-                    size: 12.5,
+                    size: AppFontSize.caption,
                     weight: FontWeight.w600,
                     color: AppColors.danger),
               ),
@@ -561,7 +561,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ? 'Resend code in 0:${_resendIn.toString().padLeft(2, '0')}'
                     : 'Didn\'t receive a code? Resend',
                 style: _t(
-                    size: 13,
+                    size: AppFontSize.footnote,
                     weight: FontWeight.w600,
                     color: _resendIn > 0
                         ? AppColors.textMuted

@@ -123,7 +123,7 @@ class _PillState extends State<_Pill> {
                 Text(
                   option.label,
                   style: sfPro(
-                    fontSize: 12.5,
+                    fontSize: AppFontSize.caption,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: color,
                     height: 1.2,

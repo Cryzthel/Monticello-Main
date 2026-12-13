@@ -152,7 +152,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             'Monticello Villas',
                             overflow: TextOverflow.ellipsis,
                             style: sfPro(
-                              fontSize: 14,
+                              fontSize: AppFontSize.body,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
                               letterSpacing: 0.2,
@@ -178,7 +178,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       child: Text(
                         'Skip',
                         style: sfPro(
-                          fontSize: 14,
+                          fontSize: AppFontSize.body,
                           fontWeight: FontWeight.w500,
                           color: AppColors.textMuted,
                         ),
@@ -262,7 +262,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             _isLast ? 'Get Started' : 'Continue',
                             key: ValueKey(_isLast),
                             style: sfPro(
-                              fontSize: 15,
+                              fontSize: AppFontSize.callout,
                               fontWeight: FontWeight.w600,
                               color: AppColors.background,
                             ),
@@ -412,7 +412,7 @@ class _TextBlock extends StatelessWidget {
           child: Text(
             page.eyebrow,
             style: sfPro(
-              fontSize: 10.5,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w700,
               color: page.theme.indicatorColor,
               letterSpacing: 1.2,
@@ -423,7 +423,7 @@ class _TextBlock extends StatelessWidget {
         Text(
           page.title,
           style: sfPro(
-            fontSize: 26,
+            fontSize: AppFontSize.display,
             fontWeight: FontWeight.w700,
             color: textPrimary,
             letterSpacing: -0.5,
@@ -434,7 +434,7 @@ class _TextBlock extends StatelessWidget {
         Text(
           page.subtitle,
           style: sfPro(
-            fontSize: 14,
+            fontSize: AppFontSize.body,
             fontWeight: FontWeight.w400,
             color: textSecondary,
             height: 1.55,

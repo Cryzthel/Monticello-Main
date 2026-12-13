@@ -474,7 +474,7 @@ class _SosCountdownSheetState extends State<_SosCountdownSheet>
             _Phase.failed => 'ALERT NOT SENT',
           },
           style: sfPro(
-            fontSize: 12,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.2,
             color: _outcomeTint,
@@ -558,6 +558,13 @@ class _SosCountdownSheetState extends State<_SosCountdownSheet>
                 Text(
                   '$_secondsLeft',
                   style: sfPro(
+                    // THE ONE DELIBERATE EXCEPTION to AppFontSize. This
+                    // numeral is not text on a screen, it is the dial inside
+                    // a 132pt ring — it is sized to that ring, and the next
+                    // step down (AppFontSize.hero, 28) would leave it
+                    // floating in the middle of one. Every other size in the
+                    // app is a step of the scale; if a second exception ever
+                    // seems necessary, it is probably a missing scale step.
                     fontSize: 54,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary,
@@ -596,7 +603,7 @@ class _SosCountdownSheetState extends State<_SosCountdownSheet>
       text,
       textAlign: TextAlign.left,
       style: sfPro(
-        fontSize: 15,
+        fontSize: AppFontSize.callout,
         color: AppColors.textPrimary,
         height: 1.45,
       ),
@@ -702,7 +709,7 @@ class _SosLockedBody extends StatelessWidget {
             Text(
               'SOS UNAVAILABLE',
               style: sfPro(
-                fontSize: 12,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
                 color: AppColors.textSecondary,
@@ -729,7 +736,7 @@ class _SosLockedBody extends StatelessWidget {
         Text(
           standing.lockHeadline,
           style: sfPro(
-            fontSize: 18,
+            fontSize: AppFontSize.headline,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
             letterSpacing: -0.2,
@@ -739,7 +746,7 @@ class _SosLockedBody extends StatelessWidget {
         Text(
           standing.sosLockBody,
           style: sfPro(
-            fontSize: 15,
+            fontSize: AppFontSize.callout,
             color: AppColors.textSecondary,
             height: 1.45,
           ),
@@ -885,7 +892,7 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
       title: Text(
         delivered ? 'Alert delivered' : 'No Internet Connection',
         textAlign: TextAlign.center,
-        style: sfPro(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+        style: sfPro(fontSize: AppFontSize.headline, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -897,14 +904,14 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
                 : "We couldn't reach emergency servers over mobile data. Would you like to "
                     'send an Emergency SMS alert to guardhouse personnel instead?',
             textAlign: TextAlign.center,
-            style: sfPro(fontSize: 14.5, color: AppColors.textSecondary, height: 1.45),
+            style: sfPro(fontSize: AppFontSize.body, color: AppColors.textSecondary, height: 1.45),
           ),
           if (_error != null && !delivered) ...[
             const SizedBox(height: 12),
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: sfPro(fontSize: 13, color: AppColors.dangerInk, height: 1.4),
+              style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.dangerInk, height: 1.4),
             ),
           ],
         ],
@@ -922,20 +929,20 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: Text('Done',
-                    style: sfPro(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                    style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: Colors.white)),
               ),
             ]
           : [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text('Close',
-                    style: sfPro(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                    style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
               ),
               ElevatedButton.icon(
                 onPressed: _send,
                 icon: const Icon(PhosphorIconsBold.chatText, size: 16),
                 label: Text('Send SMS Alert',
-                    style: sfPro(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                    style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.panicOxblood,
                   disabledBackgroundColor: AppColors.panicOxblood.withValues(alpha: 0.6),
@@ -968,14 +975,14 @@ extension on _NoInternetDialogState {
           Text(
             'Text a guard',
             textAlign: TextAlign.center,
-            style: sfPro(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            style: sfPro(fontSize: AppFontSize.headline, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
           ),
           const SizedBox(height: 4),
           Text(
             'Tap a guard to open your messaging app with your emergency details '
             'written. Press Send there.',
             textAlign: TextAlign.center,
-            style: sfPro(fontSize: 13, color: AppColors.textSecondary, height: 1.45),
+            style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.45),
           ),
         ],
       ),
@@ -998,7 +1005,7 @@ extension on _NoInternetDialogState {
                 child: Text(
                   _error!,
                   textAlign: TextAlign.center,
-                  style: sfPro(fontSize: 13, color: AppColors.dangerInk, height: 1.4),
+                  style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.dangerInk, height: 1.4),
                 ),
               ),
           ],
@@ -1010,7 +1017,7 @@ extension on _NoInternetDialogState {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text('Done',
-              style: sfPro(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+              style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
         ),
       ],
     );
@@ -1055,7 +1062,7 @@ class _GuardRow extends StatelessWidget {
                 ),
                 child: Text(
                   _initials(guard.label),
-                  style: sfPro(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.panicOxblood),
+                  style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: AppColors.panicOxblood),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1067,7 +1074,7 @@ class _GuardRow extends StatelessWidget {
                       guard.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: sfPro(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                      style: sfPro(fontSize: AppFontSize.callout, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                     ),
                     const SizedBox(height: 2),
                     Row(
@@ -1080,7 +1087,7 @@ class _GuardRow extends StatelessWidget {
                           ),
                           child: Text(
                             'Guardhouse',
-                            style: sfPro(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.primaryDark),
+                            style: sfPro(fontSize: AppFontSize.micro, fontWeight: FontWeight.w700, color: AppColors.primaryDark),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -1089,7 +1096,7 @@ class _GuardRow extends StatelessWidget {
                             guard.number,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: sfPro(fontSize: 12.5, color: AppColors.textMuted),
+                            style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textMuted),
                           ),
                         ),
                       ],
@@ -1110,7 +1117,7 @@ class _GuardRow extends StatelessWidget {
                   children: [
                     const Icon(PhosphorIconsFill.checkCircle, size: 18, color: AppColors.success),
                     const SizedBox(width: 4),
-                    Text('Opened', style: sfPro(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.success)),
+                    Text('Opened', style: sfPro(fontSize: AppFontSize.caption, fontWeight: FontWeight.w600, color: AppColors.success)),
                   ],
                 )
               else
@@ -1199,7 +1206,7 @@ class _TrackerStep extends StatelessWidget {
             child: Text(
               label,
               style: sfPro(
-                fontSize: 14.5,
+                fontSize: AppFontSize.body,
                 fontWeight: done ? FontWeight.w600 : FontWeight.w400,
                 color: done ? AppColors.textPrimary : AppColors.textSecondary,
                 height: 1.3,
@@ -1269,7 +1276,7 @@ class _HoldToCancelButton extends StatelessWidget {
                         Text(
                           hold.value > 0 ? 'Keep holding…' : 'Hold to cancel',
                           style: sfPro(
-                            fontSize: 16,
+                            fontSize: AppFontSize.headline,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
                             letterSpacing: 0.2,
@@ -1316,7 +1323,7 @@ class _FlatButton extends StatelessWidget {
         child: Text(
           label,
           style: sfPro(
-            fontSize: 15,
+            fontSize: AppFontSize.callout,
             fontWeight: FontWeight.w700,
             color: foreground,
           ),

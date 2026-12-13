@@ -107,7 +107,7 @@ class LocationStatusChip extends StatelessWidget {
                 Text(
                   label,
                   style: sfPro(
-                    fontSize: 11.5,
+                    fontSize: AppFontSize.micro,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),

@@ -611,7 +611,7 @@ class _LocationSearchFieldState extends State<LocationSearchField> {
                 Text(
                   'Recent Locations',
                   style: sfPro(
-                    fontSize: 13,
+                    fontSize: AppFontSize.footnote,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
                     letterSpacing: 0.2,
@@ -689,7 +689,7 @@ class _ClearHistoryButton extends StatelessWidget {
             Text(
               'Clear History',
               style: sfPro(
-                fontSize: 12.5,
+                fontSize: AppFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textSecondary,
               ),
@@ -720,7 +720,7 @@ class _AddressLines extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: sfPro(
-            fontSize: 15,
+            fontSize: AppFontSize.callout,
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
             height: 1.2,
@@ -732,7 +732,7 @@ class _AddressLines extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: sfPro(
-            fontSize: 12.5,
+            fontSize: AppFontSize.caption,
             fontWeight: FontWeight.w500,
             color: AppColors.accentPrimary,
             height: 1.2,
@@ -842,7 +842,7 @@ class _UnloadedPhasesNotice extends StatelessWidget {
         'addresses are still being added — use the street or landmark field '
         'above for now.',
         style: sfPro(
-          fontSize: 13,
+          fontSize: AppFontSize.footnote,
           color: AppColors.textMuted,
           height: 1.4,
         ),
@@ -870,7 +870,7 @@ class _NoMatchState extends StatelessWidget {
               Text(
                 'No lot matches that',
                 style: sfPro(
-                  fontSize: 14.5,
+                  fontSize: AppFontSize.body,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
@@ -882,7 +882,7 @@ class _NoMatchState extends StatelessWidget {
             'Check the block and lot numbers, or describe the spot in the '
             'street or landmark field above instead.',
             style: sfPro(
-              fontSize: 13,
+              fontSize: AppFontSize.footnote,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -915,7 +915,7 @@ class _PanelNote extends StatelessWidget {
           child: Text(
             message,
             style: sfPro(
-              fontSize: 13,
+              fontSize: AppFontSize.footnote,
               fontWeight: FontWeight.w500,
               color: AppColors.textSecondary,
               height: 1.35,

@@ -253,7 +253,7 @@ class CurvedBottomNav extends StatelessWidget {
           child: Text(
             sosLabel,
             style: sfPro(
-              fontSize: 15,
+              fontSize: AppFontSize.callout,
               fontWeight: FontWeight.w800,
               color: AppColors.onAccent,
               letterSpacing: 0.6,

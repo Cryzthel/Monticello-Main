@@ -132,10 +132,15 @@ class AuthTokens {
 
   /// The label's resting size, inside the capsule, where it is the
   /// placeholder.
-  static const double labelRestingSize = 14;
+  static const double labelRestingSize = AppFontSize.body;
 
   /// Its floated size, sitting on the border.
-  static const double labelFloatedSize = 11.5;
+  ///
+  /// [AppFontSize.micro], the scale's floor. It was 11.5 — half a point off
+  /// every other small label in the app, which is a difference nobody can see
+  /// and a difference the next person to set a caption has to decide about.
+  /// The boxes below are derived, so the geometry follows this one number.
+  static const double labelFloatedSize = AppFontSize.micro;
 
   /// Line-height multiplier, shared by both label states so their box heights
   /// are predictable rather than whatever the font happens to report.
@@ -501,7 +506,7 @@ class _AuthFieldState extends State<AuthField> {
                   autofillHints: widget.autofillHints,
                   inputFormatters: widget.inputFormatters,
                   style: sfPro(
-                    fontSize: 15,
+                    fontSize: AppFontSize.callout,
                     fontWeight: AppInput.weight,
                     letterSpacing:
                         widget.obscureText ? AppInput.obscuredSpacing : null,
@@ -551,7 +556,7 @@ class _AuthFieldState extends State<AuthField> {
                     // capsule with no idea what goes in it.
                     hintText: floated ? widget.hint : null,
                     hintStyle: sfPro(
-                      fontSize: 14,
+                      fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w400,
                       color: AppColors.textMuted,
                       // ── 0, EXPLICITLY, AND THIS IS A BUG FIX ──────────
@@ -683,7 +688,7 @@ class _AuthFieldState extends State<AuthField> {
                       child: Text(
                         state.errorText!,
                         style: sfPro(
-                          fontSize: 12,
+                          fontSize: AppFontSize.caption,
                           fontWeight: FontWeight.w500,
                           color: AppColors.danger,
                         ),
@@ -796,7 +801,7 @@ class _AuthButtonState extends State<AuthButton> {
                 : Text(
                     widget.label,
                     style: sfPro(
-                      fontSize: 14,
+                      fontSize: AppFontSize.body,
                       fontWeight: FontWeight.w600,
                       color: foreground,
                     ),

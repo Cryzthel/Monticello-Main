@@ -206,9 +206,9 @@ void main() {
         onChanged: (_) {},
       )));
       expect(find.text('Homeowner'), findsOneWidget);
-      expect(find.text('Owns the unit'), findsOneWidget);
+      expect(find.text('You own this property'), findsOneWidget);
       expect(find.text('Tenant'), findsOneWidget);
-      expect(find.text('Rents or leases'), findsOneWidget);
+      expect(find.text('You rent or lease it from the owner'), findsOneWidget);
     });
 
     testWidgets('a tap selects, and re-tapping the selection is a no-op',
@@ -245,16 +245,54 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('both cards are the same height', (tester) async {
+    testWidgets('both rows are the same height and the same width',
+        (tester) async {
       await tester.pumpWidget(_host(ResidentTypeSelector(
         value: ResidentType.homeowner,
         onChanged: (_) {},
       )));
-      final owner = tester.getSize(find.ancestor(
-          of: find.text('Homeowner'), matching: find.byType(AnimatedContainer)).first);
-      final tenant = tester.getSize(find.ancestor(
-          of: find.text('Tenant'), matching: find.byType(AnimatedContainer)).first);
+      // The first AnimatedContainer above each name is the row's own surface;
+      // the one above that is the radio dot's, which is why `.first` matters.
+      final owner = tester.getSize(find
+          .ancestor(
+              of: find.text('Homeowner'),
+              matching: find.byType(AnimatedContainer))
+          .first);
+      final tenant = tester.getSize(find
+          .ancestor(
+              of: find.text('Tenant'),
+              matching: find.byType(AnimatedContainer))
+          .first);
       expect(owner.height, tenant.height);
+      // Stacked, so they share a left edge and a measure — which is the point
+      // of stacking them.
+      expect(owner.width, tenant.width);
+    });
+
+    testWidgets('the two options are rows of ONE bordered panel',
+        (tester) async {
+      await tester.pumpWidget(_host(ResidentTypeSelector(
+        value: ResidentType.homeowner,
+        onChanged: (_) {},
+      )));
+      // A rounded rectangle with an outline, which is what a container
+      // around content looks like. Deliberately not just "has a border": each
+      // radio dot is a bordered CIRCLE, and the rule between the two rows is a
+      // one-sided border with no radius. Those are the control's own marks,
+      // not boxes around its rows.
+      final bordered = tester
+          .widgetList<DecoratedBox>(find.descendant(
+              of: find.byType(ResidentTypeSelector),
+              matching: find.byType(DecoratedBox)))
+          .map((w) => w.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) =>
+              d.border != null &&
+              d.shape == BoxShape.rectangle &&
+              d.borderRadius != null)
+          .toList();
+      expect(bordered, hasLength(1),
+          reason: 'a choice among N options is one control, so one outline');
     });
   });
 
@@ -415,6 +453,31 @@ void main() {
           onChanged: onChanged ?? (_) {},
         ));
 
+    Widget group({
+      String? phase,
+      String? block,
+      String? lot,
+      List<String>? phases,
+      List<String> blocks = const ['1'],
+      List<String> lots = const ['1'],
+      ValueChanged<String>? onPhase,
+      ValueChanged<String>? onBlock,
+      ValueChanged<String>? onLot,
+      bool enabled = true,
+    }) =>
+        _host(PropertySelectorGroup(
+          phase: phase,
+          block: block,
+          lot: lot,
+          phases: phases ?? SubdivisionDirectory.loadedPhases,
+          blocks: blocks,
+          lots: lots,
+          enabled: enabled,
+          onPhaseChanged: onPhase ?? (_) {},
+          onBlockChanged: onBlock ?? (_) {},
+          onLotChanged: onLot ?? (_) {},
+        ));
+
     List<String> lotsOf(String phase, int block) => [
           for (final spec in SubdivisionDirectory.blocksIn(phase))
             if (spec.block == block)
@@ -430,10 +493,11 @@ void main() {
         options: SubdivisionDirectory.loadedPhases,
         onChanged: (v) => picked = v,
       ));
-      // Floating-label pattern: empty shows the label resting in the box,
-      // not a separate "Select" placeholder.
-      expect(find.text('Phase'), findsOneWidget);
+      // The segment states its name once, above the value, in caps — and an
+      // unanswered segment shows an em dash rather than the word "Select".
+      expect(find.text('PHASE'), findsOneWidget);
       expect(find.text('Select'), findsNothing);
+      expect(find.text('\u2014'), findsOneWidget);
       await tester.tap(find.byType(PropertyNumberField));
       await tester.pumpAndSettle();
       expect(find.text('4 phases'), findsOneWidget);
@@ -448,33 +512,76 @@ void main() {
       expect(picked, '3');
     });
 
-    testWidgets('Phase, Block and Lot are three equal cards in one row',
+    testWidgets('Phase, Block and Lot are three equal segments of one panel',
         (tester) async {
-      await tester.pumpWidget(_host(Row(
-        children: [
-          for (final label in ['Phase', 'Block', 'Lot']) ...[
-            if (label != 'Phase') const SizedBox(width: 10),
-            Expanded(
-              child: PropertyNumberField(
-                label: label,
-                options: const ['1'],
-                value: label == 'Phase' ? '2' : null,
-                disabledHint: '',
-                onChanged: (_) {},
-              ),
-            ),
-          ],
-        ],
-      )));
+      await tester.pumpWidget(group(phase: '2'));
+
       final sizes = tester
           .widgetList(find.byType(PropertyNumberField))
           .map((w) => tester.getSize(find.byWidget(w)))
           .toList();
       expect(sizes, hasLength(3));
-      expect(sizes.map((s) => s.height).toSet(), {PropertyNumberField.height});
+      // Every segment fills the panel's height, and the three divide its
+      // width evenly — so the three answers sit on one baseline whatever is
+      // chosen. Filled or not, nothing changes size.
+      expect(sizes.map((s) => s.height).toSet(),
+          {PropertySelectorGroup.height});
       expect(sizes.map((s) => s.width.round()).toSet(), hasLength(1));
-      // Filled or not, the card does not change size.
       expect(find.text('2'), findsOneWidget);
+
+      // ONE outline around all three, which is the whole redesign.
+      final bordered = tester
+          .widgetList<DecoratedBox>(find.descendant(
+              of: find.byType(PropertySelectorGroup),
+              matching: find.byType(DecoratedBox)))
+          .map((w) => w.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.border != null)
+          .toList();
+      expect(bordered, hasLength(1));
+    });
+
+    testWidgets('each segment names itself, once, whether or not it is filled',
+        (tester) async {
+      await tester.pumpWidget(group(phase: '3', block: '1'));
+      for (final name in ['PHASE', 'BLOCK', 'LOT']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      // Two answers given, one still open.
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('\u2014'), findsOneWidget);
+    });
+
+    testWidgets('the segment to fill next is the tinted one', (tester) async {
+      // AnimatedContainer folds a `color:` into its decoration, so the
+      // segment's tint has to be read back out of there.
+      Color? tintOf(WidgetTester tester, String label) {
+        final box = tester.widget<AnimatedContainer>(find
+            .ancestor(
+                of: find.text(label), matching: find.byType(AnimatedContainer))
+            .first);
+        return (box.decoration as BoxDecoration?)?.color;
+      }
+
+      // Nothing chosen: Phase is next.
+      await tester.pumpWidget(group());
+      await tester.pumpAndSettle();
+      expect(tintOf(tester, 'PHASE'), isNot(const Color(0x00000000)));
+      expect(tintOf(tester, 'BLOCK'), const Color(0x00000000));
+
+      // Phase answered: the tint moves on to Block, and NOT to Lot.
+      await tester.pumpWidget(group(phase: '3'));
+      await tester.pumpAndSettle();
+      expect(tintOf(tester, 'PHASE'), const Color(0x00000000));
+      expect(tintOf(tester, 'BLOCK'), isNot(const Color(0x00000000)));
+      expect(tintOf(tester, 'LOT'), const Color(0x00000000));
+
+      // All three answered: nothing is highlighted.
+      await tester.pumpWidget(group(phase: '3', block: '1', lot: '1'));
+      await tester.pumpAndSettle();
+      for (final name in ['PHASE', 'BLOCK', 'LOT']) {
+        expect(tintOf(tester, name), const Color(0x00000000));
+      }
     });
 
     testWidgets('the lot sheet scrolls all the way to Lot 111',

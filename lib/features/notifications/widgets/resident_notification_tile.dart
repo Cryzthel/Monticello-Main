@@ -11,7 +11,7 @@ import 'package:monticello_villas_app/features/notifications/models/resident_not
 const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
 TextStyle _t({
-  double size = 15,
+  double size = AppFontSize.callout,
   FontWeight weight = FontWeight.w400,
   Color color = AppColors.textPrimary,
   double letterSpacing = 0,
@@ -100,7 +100,7 @@ class _OverflowMenu extends StatelessWidget {
               Text(
                 'Delete Notification',
                 style: _t(
-                  size: 13,
+                  size: AppFontSize.footnote,
                   weight: FontWeight.w600,
                   color: AppColors.danger,
                 ),
@@ -152,7 +152,7 @@ class _MetaChip extends StatelessWidget {
           Text(
             label,
             style: _t(
-              size: 10.5,
+              size: AppFontSize.micro,
               weight: FontWeight.w700,
               color: ink,
               letterSpacing: 0.1,
@@ -205,7 +205,7 @@ class _ActivityAvatar extends StatelessWidget {
       face = Text(
         initials,
         style: _t(
-          size: 13.5,
+          size: AppFontSize.footnote,
           weight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: 0.2,
@@ -403,7 +403,7 @@ class ResidentNotificationTile extends StatelessWidget {
                     Text(
                       notification.headline,
                       style: _t(
-                        size: 14,
+                        size: AppFontSize.body,
                         weight: FontWeight.w700,
                         color: AppColors.textPrimary,
                         letterSpacing: -0.15,
@@ -416,7 +416,7 @@ class ResidentNotificationTile extends StatelessWidget {
                     Text(
                       notification.detail,
                       style: _t(
-                        size: 12,
+                        size: AppFontSize.caption,
                         color: AppColors.textSecondary,
                         height: 1.4,
                       ),
@@ -444,7 +444,7 @@ class ResidentNotificationTile extends StatelessWidget {
                         Text(
                       formatAlertStamp(notification.at),
                       style: _t(
-                        size: 10.5,
+                        size: AppFontSize.micro,
                         weight: FontWeight.w600,
                         color: AppColors.textMuted,
                         height: 1.2,

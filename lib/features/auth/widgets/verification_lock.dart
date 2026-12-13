@@ -219,7 +219,7 @@ class _VerificationRequiredDialog extends StatelessWidget {
                 status.lockHeadline,
                 textAlign: TextAlign.center,
                 style: sfPro(
-                  fontSize: 17,
+                  fontSize: AppFontSize.headline,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                   letterSpacing: -0.3,
@@ -231,7 +231,7 @@ class _VerificationRequiredDialog extends StatelessWidget {
               status.lockBody,
               textAlign: TextAlign.center,
               style: sfPro(
-                fontSize: 13,
+                fontSize: AppFontSize.footnote,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
@@ -255,7 +255,7 @@ class _VerificationRequiredDialog extends StatelessWidget {
                 child: Text(
                   'Got it',
                   style: sfPro(
-                    fontSize: 14.5,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onAccent,
                   ),
@@ -321,7 +321,7 @@ class VerificationBanner extends StatelessWidget {
                   Text(
                     status.lockHeadline,
                     style: sfPro(
-                      fontSize: 13,
+                      fontSize: AppFontSize.footnote,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -330,7 +330,7 @@ class VerificationBanner extends StatelessWidget {
                   Text(
                     status.lockBody,
                     style: sfPro(
-                      fontSize: 11.5,
+                      fontSize: AppFontSize.micro,
                       color: AppColors.textSecondary,
                       height: 1.4,
                     ),
@@ -389,7 +389,7 @@ class VerificationStatusBadge extends StatelessWidget {
           Text(
             status.badgeLabel,
             style: sfPro(
-              fontSize: 11.5,
+              fontSize: AppFontSize.micro,
               fontWeight: FontWeight.w800,
               color: tone,
               letterSpacing: -0.1,
