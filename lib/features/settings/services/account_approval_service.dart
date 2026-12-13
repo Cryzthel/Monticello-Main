@@ -16,16 +16,40 @@ class ResidentStatus {
   static const rejected = 'rejected';
 }
 
-/// Whether the applicant owns the property or rents it. Stored as a plain
-/// wire string on `residents/{uid}.residentType` and rendered verbatim by the
-/// admin dashboard, so these values must stay stable.
+/// How the applicant occupies the property. Stored as a plain wire string on
+/// `residents/{uid}.residentType` and rendered by the admin dashboard, so
+/// these values must stay stable.
+///
+/// ── THE THIRD VALUE IS `family`, NOT `family_member` ──────────────────────
+/// The portal title-cases any type it does not recognise, so a value it has
+/// not been taught yet still shows as something readable in the Residents
+/// table. `family` degrades to "Family"; `family_member` would degrade to
+/// "Family_member". The two platforms deploy separately, so there is always a
+/// window where one knows a value the other does not, and the single-token
+/// form is the one that survives it. It also matches the two values already
+/// here.
+///
+/// ── WHAT THIS FIELD IS AND IS NOT ─────────────────────────────────────────
+/// It is a declaration, read by the HOA office when they verify the account,
+/// and shown back to the resident on Property Details. It is NOT a
+/// permission: nothing in firestore.rules reads it, and no screen branches on
+/// it. A family member who is verified can do exactly what a verified
+/// homeowner can do. If that should ever stop being true, this comment is the
+/// one to come back to, because the change would be the first time the app
+/// told someone they may not do something because of who they are.
 class ResidentType {
   ResidentType._();
 
   static const homeowner = 'homeowner';
   static const tenant = 'tenant';
 
-  static const all = [homeowner, tenant];
+  /// Someone living in a household they neither own nor rent themselves — an
+  /// adult child, a parent, a relative of the owner or tenant.
+  static const family = 'family';
+
+  /// The order the sign-up selector shows them in: the two who hold the
+  /// property first, then the one who lives in it under someone else's claim.
+  static const all = [homeowner, tenant, family];
 
   static String label(String value) {
     switch (value) {
@@ -33,6 +57,8 @@ class ResidentType {
         return 'Tenant';
       case homeowner:
         return 'Homeowner';
+      case family:
+        return 'Family Member';
       default:
         return 'Unspecified';
     }

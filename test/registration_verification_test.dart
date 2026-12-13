@@ -208,6 +208,29 @@ void main() {
       expect(find.text('You own this property'), findsOneWidget);
       expect(find.text('Tenant'), findsOneWidget);
       expect(find.text('You rent or lease it from the owner'), findsOneWidget);
+      expect(find.text('Family Member'), findsOneWidget);
+      expect(find.text('You live here with the owner or tenant'),
+          findsOneWidget);
+    });
+
+    testWidgets('every type the model declares gets a row, named and glossed',
+        (tester) async {
+      // The selector reads ResidentType.all, so this is what stops a fourth
+      // type being added to the model and appearing here as a blank gloss: a
+      // row with no sentence is worse than no row.
+      await tester.pumpWidget(_host(ResidentTypeSelector(
+        value: ResidentType.homeowner,
+        onChanged: (_) {},
+      )));
+      expect(find.byType(InkWell), findsNothing); // rows are GestureDetectors
+      for (final type in ResidentType.all) {
+        final name = ResidentType.label(type);
+        expect(name, isNot('Unspecified'), reason: type);
+        expect(find.text(name), findsOneWidget, reason: type);
+      }
+      // One row per declared type, and nothing else in the panel.
+      expect(find.byType(AnimatedContainer),
+          findsNWidgets(ResidentType.all.length * 2));
     });
 
     testWidgets('a tap selects, and re-tapping the selection is a no-op',
@@ -244,7 +267,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('both rows are the same height and the same width',
+    testWidgets('the rows are all the same height and the same width',
         (tester) async {
       await tester.pumpWidget(_host(ResidentTypeSelector(
         value: ResidentType.homeowner,
@@ -252,20 +275,19 @@ void main() {
       )));
       // The first AnimatedContainer above each name is the row's own surface;
       // the one above that is the radio dot's, which is why `.first` matters.
-      final owner = tester.getSize(find
+      Size rowFor(String name) => tester.getSize(find
           .ancestor(
-              of: find.text('Homeowner'),
-              matching: find.byType(AnimatedContainer))
+              of: find.text(name), matching: find.byType(AnimatedContainer))
           .first);
-      final tenant = tester.getSize(find
-          .ancestor(
-              of: find.text('Tenant'),
-              matching: find.byType(AnimatedContainer))
-          .first);
-      expect(owner.height, tenant.height);
-      // Stacked, so they share a left edge and a measure — which is the point
-      // of stacking them.
-      expect(owner.width, tenant.width);
+
+      final sizes = [
+        for (final type in ResidentType.all) rowFor(ResidentType.label(type))
+      ];
+      // One height and one width across every row: stacked, they share a left
+      // edge and a measure, which is the point of stacking them. Taken as
+      // sets so this keeps holding as types are added.
+      expect(sizes.map((s) => s.height).toSet(), hasLength(1));
+      expect(sizes.map((s) => s.width).toSet(), hasLength(1));
     });
 
     testWidgets('the two options are rows of ONE bordered panel',

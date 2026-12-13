@@ -134,7 +134,7 @@ void main() {
 
   group('the resident type selector holds together', () {
     for (final scale in [1.0, 1.3]) {
-      for (final value in [ResidentType.homeowner, ResidentType.tenant]) {
+      for (final value in ResidentType.all) {
         testWidgets('$value selected, at ${scale}x text', (tester) async {
           await expectNoOverflow(
             tester,
@@ -145,16 +145,19 @@ void main() {
       }
     }
 
-    testWidgets('the longer description wraps rather than overflowing',
+    testWidgets('the longest descriptions wrap rather than overflowing',
         (tester) async {
-      // "You rent or lease it from the owner" is the longest string in the
-      // control, and at 1.3x on a 320pt screen it does not fit one line.
+      // "You live here with the owner or tenant" and "You rent or lease it
+      // from the owner" are the two longest strings in the control, and at
+      // 1.3x on a 320pt screen neither fits one line.
       await expectNoOverflow(
         tester,
         ResidentTypeSelector(value: ResidentType.tenant, onChanged: (_) {}),
         textScale: 1.3,
       );
       expect(find.text('You rent or lease it from the owner'), findsOneWidget);
+      expect(find.text('You live here with the owner or tenant'),
+          findsOneWidget);
     });
   });
 

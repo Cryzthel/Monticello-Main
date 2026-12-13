@@ -160,13 +160,18 @@ export function residentAddress(resident) {
 /**
  * The wire value the mobile signup writes, as a label.
  *
- * `homeowner` / `tenant` are the two ResidentType constants the Flutter app
- * defines; anything else is shown capitalised rather than dropped, so a value
- * added on the mobile side appears here before this table knows about it.
+ * `homeowner` / `tenant` / `family` are the ResidentType constants the Flutter
+ * app defines; anything else is shown capitalised rather than dropped, so a
+ * value added on the mobile side appears here before this table knows about it.
  */
 export const RESIDENT_TYPE_LABELS = {
   homeowner: 'Homeowner',
   tenant: 'Tenant',
+  // Someone living in a household they neither own nor rent. The mobile app
+  // writes the single-token 'family' so that a portal which has not been
+  // redeployed yet falls through to the title-caser below and shows "Family"
+  // rather than something misspelt.
+  family: 'Family Member',
 }
 
 export function residentTypeLabel(value) {

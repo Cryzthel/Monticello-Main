@@ -6,7 +6,10 @@ import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/features/auth/widgets/auth_controls.dart';
 import 'package:monticello_villas_app/features/settings/services/account_approval_service.dart';
 
-/// Homeowner or tenant, as two stacked rows of one panel.
+/// Homeowner, tenant or family member, as stacked rows of one panel.
+///
+/// The rows come from [ResidentType.all], so a type added there appears here
+/// with no change to this file beyond its sentence and its glyph.
 ///
 /// ── IT WAS TWO TILES SIDE BY SIDE, AND THAT WAS THE PROBLEM ───────────────
 /// Before this it was two cards in a row, each 56pt, each holding a radio, a
@@ -50,20 +53,43 @@ class ResidentTypeSelector extends StatelessWidget {
   /// person: "You own this property" is checkable against something the
   /// resident knows for certain, where "Owner" asks them to classify
   /// themselves. It matters because this field decides what the HOA office
-  /// verifies the claim against — a title for an owner, a lease for a tenant —
-  /// so a resident who picks the wrong one is sent back for the wrong
-  /// document.
-  static String _description(String type) => type == ResidentType.homeowner
-      ? 'You own this property'
-      : 'You rent or lease it from the owner';
+  /// verifies the claim against — a title for an owner, a lease for a tenant,
+  /// and for a family member the word of whoever holds one of those — so a
+  /// resident who picks the wrong one is sent back for the wrong document.
+  ///
+  /// The family sentence names the other two rather than the relationship,
+  /// because "You live here with the owner or tenant" is answerable by someone
+  /// who has just read those words directly above, where "You are a relative
+  /// of the registered occupant" asks them to hold a definition in their head.
+  static String _description(String type) {
+    switch (type) {
+      case ResidentType.homeowner:
+        return 'You own this property';
+      case ResidentType.tenant:
+        return 'You rent or lease it from the owner';
+      case ResidentType.family:
+        return 'You live here with the owner or tenant';
+      default:
+        return '';
+    }
+  }
 
   /// A glyph per option, and the reason it earns its place here while the
   /// terms sheet's gavel did not: these two are a CHOICE, and the mark is what
   /// makes each row findable as its own thing at a glance rather than as the
   /// next line of the row above it.
-  static IconData _icon(String type) => type == ResidentType.homeowner
-      ? PhosphorIconsFill.house
-      : PhosphorIconsFill.key;
+  static IconData _icon(String type) {
+    switch (type) {
+      case ResidentType.homeowner:
+        return PhosphorIconsFill.house;
+      case ResidentType.tenant:
+        return PhosphorIconsFill.key;
+      case ResidentType.family:
+        return PhosphorIconsFill.usersThree;
+      default:
+        return PhosphorIconsFill.user;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
