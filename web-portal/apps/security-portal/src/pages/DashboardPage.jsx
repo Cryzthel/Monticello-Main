@@ -40,6 +40,9 @@ export default function DashboardPage() {
   const { user, role } = useAuth()
   const [selectedId, setSelectedId] = useState(null)
   const [selectedPanicId, setSelectedPanicId] = useState(null)
+  // 'details' | 'resolve' — which of the panic dialog's two faces was asked
+  // for. See the note on the modal's `intent` prop.
+  const [panicIntent, setPanicIntent] = useState('details')
   /**
    * ── THE ROUTING PROFILE IS FIXED, BECAUSE ITS CONTROL IS GONE ───────────
    *
@@ -943,7 +946,10 @@ export default function DashboardPage() {
           selectedIncidentId={selectedId}
           onSelectIncident={handleMapSelect}
           panicAlerts={panicAlerts}
-          onSelectPanicAlert={(alert) => setSelectedPanicId(alert.id)}
+          onSelectPanicAlert={(alert) => {
+            setPanicIntent('details')
+            setSelectedPanicId(alert.id)
+          }}
           units={visibleUnits}
           /* A unit marker click takes the camera to that unit — the page's
              own promise below ("a dispatcher who wants to watch a unit clicks
@@ -1008,7 +1014,18 @@ export default function DashboardPage() {
         </div>
 
         <SidebarSOSAlertsFeed
-          onOpenAlert={(alert) => setSelectedPanicId(alert.id)}
+          onOpenAlert={(alert) => {
+            setPanicIntent('details')
+            setSelectedPanicId(alert.id)
+          }}
+          /* Confirm to resolve, from the feed's pinned footer or an alert's
+             own row. It opens the SAME dialog straight onto the resolution
+             form — notes and proof, no step in between (see
+             ConditionalPanicResolutionModal). */
+          onResolveAlert={(alert) => {
+            setPanicIntent('resolve')
+            setSelectedPanicId(alert.id)
+          }}
           /* The officer's own position, for the distance on each card. The
              best-of-both fix, so the rail measures from the same place the
              route starts — see `pickBestFix`. */
@@ -1030,6 +1047,10 @@ export default function DashboardPage() {
       />
       <ConditionalPanicResolutionModal
         alert={selectedPanic}
+        /* What the officer pressed. The resolution form opens on 'resolve'
+           and nothing else, so an alert acknowledged from another console
+           cannot turn an open details dialog into a submit button. */
+        intent={panicIntent}
         onClose={() => setSelectedPanicId(null)}
         respondingId={respondingAlertId}
         /**

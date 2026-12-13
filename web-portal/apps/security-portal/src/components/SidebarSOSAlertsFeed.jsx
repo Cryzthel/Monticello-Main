@@ -1,6 +1,6 @@
 import { toast } from '@shared/lib/toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Loader2, MapPin, Volume2, VolumeX } from '@shared/icons'
+import { ArrowRight, CheckCircle2, ChevronDown, Loader2, MapPin, Volume2, VolumeX } from '@shared/icons'
 import { useLivePanicAlerts } from '@/components/PanicAlertProvider'
 import { acknowledgePanicAlert } from '@shared/lib/panicAlerts'
 import { settleWrite } from '@shared/lib/writeSync'
@@ -16,16 +16,29 @@ import { distanceMeters, formatDistance } from '@/lib/directions'
  *   │     3 need acknowledgement · 12 responding                         │
  *   ├────────────────────────────────────────────────────────────────────┤
  *   │ NEEDS ACKNOWLEDGEMENT · 3                                          │
- *   │ ┌ Lian Nicole Jabagat                                   4m ago ┐   │
- *   │ │ ⌖ Phase 2 • Block 5 • Lot 02                                 │   │
- *   │ │ (ACTIVE SOS) (No GPS fix)                                    │   │
- *   │ │ ─────────────────────────────────────────────────────────── │   │
- *   │ │ ( Acknowledge )                ( Details )                   │   │
- *   │ └──────────────────────────────────────────────────────────────┘   │
+ *   │   Lian Nicole Jabagat                                     4m ago   │
+ *   │   ⌖ Phase 2 • Block 5 • Lot 02                                     │
+ *   │   Active SOS · No GPS fix                                          │
+ *   │   ( Acknowledge )                ( Details )                       │
+ *   │ ──────────────────────────────────────────────────────────────────  │
  *   │ RESPONDING · 12                                                    │
- *   │ ┌ … (RESPONDING) (120 m away)                     River Santos ┐   │
- *   │ │ (            Confirm resolve            )                    │   │
+ *   │   … Responding · 120 m away · River Santos                         │
+ *   ├────────────────────────────────────────────────────────────────────┤
+ *   │ (             Confirm to resolve             )   ← pinned footer   │
  *   └────────────────────────────────────────────────────────────────────┘
+ *
+ * ── NO PILLS, NO CARD FRAMES (2026-12-13, by request) ──────────────────────
+ * State and distance were capsule tags and each alert was a bordered card, so
+ * a column of three alerts drew three frames, six capsules and two group
+ * headers — a lot of chrome for nine words of fact. They are inline type on
+ * hairline dividers now: the state carries the colour it used to get from its
+ * capsule, and the row's separation comes from the divider under it.
+ *
+ * ── THE RESOLUTION IS PINNED, NOT SCROLLED TO ──────────────────────────────
+ * "Confirm to resolve" also sits in a footer bar outside the scroller, on the
+ * call this console is closest to owning (see `primary`), so an officer with
+ * eleven alerts above it never scrolls to reach the one they came to finish.
+ * It opens the resolution form directly — there is no step in between.
  *
  * ── LIVE, AND NOT A SECOND SOURCE OF TRUTH ─────────────────────────────────
  * It reads `useLivePanicAlerts`, the one `onSnapshot` the provider owns. The
@@ -113,16 +126,11 @@ function useNow(intervalMs) {
   return now
 }
 
-/** The small capsule tag: uppercase state, or plain metadata. */
-function Tag({ tone = 'neutral', children }) {
-  const tones = {
-    danger: 'bg-danger/10 text-danger ring-danger/25 uppercase tracking-wider font-semibold',
-    warning: 'bg-warning/10 text-warning ring-warning/25 uppercase tracking-wider font-semibold',
-    neutral: 'bg-tint/[0.06] text-text-secondary ring-hairline font-medium dark:bg-zinc-800 dark:text-zinc-400 dark:ring-zinc-700/50',
-  }
+/** A hairline dot between two inline facts. */
+function Dot() {
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-small leading-4 ring-1 ring-inset ${tones[tone]}`}>
-      {children}
+    <span aria-hidden="true" className="text-text-muted/50 dark:text-zinc-600">
+      ·
     </span>
   )
 }
@@ -131,25 +139,30 @@ const secondaryButton =
   'inline-flex min-h-[44px] items-center justify-center rounded-full border border-hairline bg-tint/[0.04] py-2 text-small font-medium text-text-primary transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-tint/[0.09] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0 dark:border-zinc-700/60 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800'
 
 /**
- * One alert. The card is a container, not a button: the identity block opens
+ * One alert. The row is a container, not a button: the identity block opens
  * the alert and the actions are its siblings. A <button> inside a <button> is
  * invalid HTML and fires both handlers.
  */
-function AlertCard({ alert, origin, now, fresh, busy, onOpen, onAcknowledge }) {
+function AlertRow({ alert, origin, now, fresh, busy, onOpen, onAcknowledge, onResolve }) {
   const waiting = alert.status === 'active'
   const hasFix = Number.isFinite(alert.lat) && Number.isFinite(alert.lng)
   const metres = hasFix && origin ? distanceMeters([alert.lng, alert.lat], [origin.lng, origin.lat]) : null
+  // No position at all is a FACT a responder acts on; an unmeasurable distance
+  // (no fix for this console) is not, so it prints nothing rather than a dash.
+  const distance = hasFix ? (metres != null ? `${formatDistance(metres)} away` : null) : 'No GPS fix'
 
   return (
     <li
-      className={`rounded-xl border border-hairline bg-base-800/40 p-3.5 transition-colors duration-200 hover:border-tint/20 dark:border-zinc-800/70 dark:bg-zinc-900/30 dark:hover:border-zinc-700/80 ${
+      className={`border-b border-hairline px-1 pb-4 last:border-0 last:pb-1 dark:border-zinc-800/60 ${
         fresh ? 'motion-safe:animate-[sosArrive_2.4s_ease-out]' : ''
       }`}
     >
-      {/* ── WHO, WHERE, HOW LONG ── opens the alert. */}
+      {/* ── WHO, WHERE, HOW LONG ── opens the alert: its details while
+          nobody has answered it, the resolution form once somebody has, which
+          is the only thing left to do with it from here. */}
       <button
         type="button"
-        onClick={() => onOpen(alert)}
+        onClick={() => (waiting ? onOpen(alert) : onResolve(alert))}
         className="block w-full rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
       >
         <span className="flex items-start justify-between gap-3">
@@ -170,23 +183,34 @@ function AlertCard({ alert, origin, now, fresh, busy, onOpen, onAcknowledge }) {
         </span>
       </button>
 
-      {/* ── STATE ── No GPS-accuracy pill: the SOS payload carries no accuracy
-          radius. Whether there is a position at all is known, and changes what
-          a responder can do. */}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Tag tone={waiting ? 'danger' : 'warning'}>{waiting ? 'Active SOS' : 'Responding'}</Tag>
-          {hasFix ? (metres != null ? <Tag>{formatDistance(metres)} away</Tag> : null) : <Tag>No GPS fix</Tag>}
-        </div>
-        {!waiting && alert.acknowledgedByName ? (
-          <span className="min-w-0 truncate text-small font-medium text-text-secondary">{alert.acknowledgedByName}</span>
+      {/* ── STATE, DISTANCE, WHO ── one inline line, no capsules. The state
+          keeps its colour (red while nobody has answered, amber once somebody
+          has) because that is the triage signal; the rest is quiet type.
+          No GPS-accuracy reading: the SOS payload carries no accuracy radius.
+          Whether there is a position at all is known, and changes what a
+          responder can do. */}
+      <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 text-small leading-5">
+        <span className={`font-semibold ${waiting ? 'text-danger' : 'text-warning'}`}>
+          {waiting ? 'Active SOS' : 'Responding'}
+        </span>
+        {distance ? (
+          <>
+            <Dot />
+            <span className="tabular-nums text-text-secondary">{distance}</span>
+          </>
         ) : null}
-      </div>
+        {!waiting && alert.acknowledgedByName ? (
+          <>
+            <Dot />
+            <span className="min-w-0 truncate text-text-muted">{alert.acknowledgedByName}</span>
+          </>
+        ) : null}
+      </p>
 
-      {/* ── WHAT TO DO ── Acknowledge only while unattended. Confirm resolve
-          opens the alert's modal, which IS the confirmation (notes, photo
-          proof), rather than a second press here. */}
-      <div className={`mt-3 border-t border-hairline pt-3 dark:border-zinc-800/80 ${waiting ? 'grid grid-cols-2 gap-1.5' : ''}`}>
+      {/* ── WHAT TO DO ── Acknowledge only while unattended. Confirm to
+          resolve opens the resolution form itself — notes and proof — with no
+          step in between. */}
+      <div className={waiting ? 'mt-3 grid grid-cols-2 gap-1.5' : 'mt-0.5'}>
         {waiting ? (
           <>
             <button
@@ -216,13 +240,19 @@ function AlertCard({ alert, origin, now, fresh, busy, onOpen, onAcknowledge }) {
             </button>
           </>
         ) : (
+          /* A text action, not a second framed button: the pinned footer
+             already carries this press at full width for the call this
+             console owns, and two identical buttons one above the other read
+             as two different things. This one is how a dispatcher reaches
+             SOMEBODY ELSE'S response. */
           <button
             type="button"
-            onClick={() => onOpen(alert)}
-            aria-label={`Confirm resolve the alert from ${alert.residentName}`}
-            className={`${secondaryButton} w-full`}
+            onClick={() => onResolve(alert)}
+            aria-label={`Confirm to resolve the alert from ${alert.residentName}`}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg text-small font-semibold text-text-primary underline-offset-4 transition-colors duration-150 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-0"
           >
-            Confirm resolve
+            Confirm to resolve
+            <ArrowRight size={13} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -230,7 +260,7 @@ function AlertCard({ alert, origin, now, fresh, busy, onOpen, onAcknowledge }) {
   )
 }
 
-export default function SidebarSOSAlertsFeed({ onOpenAlert, muted, onToggleMute, origin = null }) {
+export default function SidebarSOSAlertsFeed({ onOpenAlert, onResolveAlert, muted, onToggleMute, origin = null }) {
   const { alerts, loading } = useLivePanicAlerts()
   const { user } = useAuth()
   const now = useNow(CLOCK_TICK_MS)
@@ -275,6 +305,22 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, muted, onToggleMute,
       { key: 'handled', title: 'Responding', items: handled, ink: 'text-warning' },
     ]
   }, [alerts])
+
+  /**
+   * The call the pinned footer acts on: the newest alert THIS console
+   * acknowledged, and failing that the newest alert anybody is responding to.
+   *
+   * Deliberately not "whichever is on top": an officer driving to the call
+   * they answered is the one who needs the resolve form within reach, and a
+   * dispatcher watching somebody else's response still gets the row's own
+   * button. Null while every alert is unanswered — there is nothing to
+   * resolve until one is acknowledged, and the footer is absent rather than
+   * disabled.
+   */
+  const primary = useMemo(() => {
+    const responding = alerts.filter((alert) => alert.status !== 'active').sort(byNewest)
+    return responding.find((alert) => alert.acknowledgedBy && alert.acknowledgedBy === user?.uid) ?? responding[0] ?? null
+  }, [alerts, user?.uid])
 
   // No emergencies: no column at all, so the map is full-bleed in the state
   // the console is in almost all of the time. Hooks above still run, so the
@@ -357,9 +403,9 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, muted, onToggleMute,
               <h3 className={`mb-2 px-1 font-mono text-small font-semibold uppercase tracking-widest ${group.ink}`}>
                 {group.title} · {group.items.length}
               </h3>
-              <ul className="flex flex-col gap-3">
+              <ul className="flex flex-col">
                 {group.items.map((alert) => (
-                  <AlertCard
+                  <AlertRow
                     key={alert.id}
                     alert={alert}
                     origin={origin}
@@ -368,6 +414,7 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, muted, onToggleMute,
                     busy={busyId === alert.id}
                     onOpen={onOpenAlert}
                     onAcknowledge={acknowledge}
+                    onResolve={onResolveAlert}
                   />
                 ))}
               </ul>
@@ -375,6 +422,25 @@ export default function SidebarSOSAlertsFeed({ onOpenAlert, muted, onToggleMute,
           ) : null,
         )}
       </div>
+
+      {/* ══ PINNED FOOTER ══ Outside the scroller, so it is on screen whatever
+          the feed is scrolled to — and, below `lg`, even while the list itself
+          is collapsed. One press opens the notes and the proof. */}
+      {primary ? (
+        <div className="shrink-0 border-t border-hairline bg-base-900/90 px-3.5 py-3 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/90">
+          <button
+            type="button"
+            onClick={() => onResolveAlert?.(primary)}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--color-cta)] py-2.5 text-small font-semibold text-[var(--color-cta-fg)] shadow-sm transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--color-cta-hover)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <CheckCircle2 size={16} aria-hidden="true" />
+            Confirm to resolve
+          </button>
+          <p className="mt-1.5 truncate text-center text-small text-text-muted">
+            {primary.residentName} · {primary.address}
+          </p>
+        </div>
+      ) : null}
     </aside>
   )
 }
