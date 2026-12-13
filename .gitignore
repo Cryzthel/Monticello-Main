@@ -74,3 +74,10 @@ backups/
 hosting/public/downloads/
 # Obfuscation symbols for each release (needed to read crash reports).
 release-symbols/
+
+# Vercel CLI: the project link, and the VERCEL_OIDC_TOKEN that `vercel link`
+# writes beside it. Both are per-machine, and the token is a credential.
+.vercel
+.env
+.env.local
+.env*.local
