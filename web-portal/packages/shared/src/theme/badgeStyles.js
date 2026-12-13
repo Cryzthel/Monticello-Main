@@ -21,9 +21,15 @@
 // CONTRAST IS UNHARMED and in dark it improves: the `--color-pill-*-fg` inks
 // were measured past 4.5:1 against their own fill, and that fill was only a
 // 14-18% wash over the surface, so the ink now sits on a background slightly
-// FARTHER from it, not nearer. The tokens are unchanged; only the fill and
-// the ring were dropped, and the `--color-pill-*` fill tokens stay defined
-// because other surfaces still use them.
+// FARTHER from it, not nearer. The `--color-pill-*-fg` INK tokens are
+// unchanged; only the fill and the ring were dropped.
+//
+// The `--color-pill-*` FILL tokens are now unused by anything: the sidebar's
+// count chip and the guard duty widget, the last two surfaces that painted
+// one, lost their containers the same day. They are left defined rather than
+// deleted because the ink tokens are named against them and a half-removed
+// pair is worse than an unused one — but nothing reads them, so do not treat
+// their existence as evidence that a filled pill is still sanctioned.
 export const BADGE_TONES = {
   brand: 'text-pill-success-fg',
   success: 'text-pill-success-fg',

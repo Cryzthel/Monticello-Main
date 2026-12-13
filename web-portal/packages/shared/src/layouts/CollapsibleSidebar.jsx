@@ -262,12 +262,19 @@ function NavItem({ to, label, icon: Icon, count, collapsed, onNavigate }) {
                 it makes the row's scrollWidth lie about its contents. The two
                 branches supply mr/min-w/px between them so no two conflicting
                 utilities ever land in the same class string. */}
+            {/* NO CONTAINER, matching StatusBadge (2026-12-13, by request).
+                The fill, the ring and the radius are gone; the count is the
+                danger ink on the rail. `tabular-nums` is doing more work now
+                than it was — with no box to hold the figures, the digits'
+                own widths are all that keep a column of counts aligned.
+                The COLLAPSED dot above is untouched: it is a mark, not a
+                box, and it is the only signal a narrowed rail has. */}
             {count > 0 ? (
               <span
-                className={`flex shrink-0 items-center justify-center rounded-full bg-pill-danger py-1 text-small font-semibold leading-4 tabular-nums text-pill-danger-fg ring-1 ring-inset ring-pill-danger-fg/15 transition-opacity ${
+                className={`flex shrink-0 items-center justify-center text-small font-semibold leading-4 tabular-nums text-pill-danger-fg transition-opacity ${
                   collapsed
                     ? 'w-0 overflow-hidden opacity-0 duration-150'
-                    : 'mr-3 min-w-6 px-3 opacity-100 delay-100 duration-200'
+                    : 'mr-3 opacity-100 delay-100 duration-200'
                 }`}
               >
                 {count > 99 ? '99+' : count}

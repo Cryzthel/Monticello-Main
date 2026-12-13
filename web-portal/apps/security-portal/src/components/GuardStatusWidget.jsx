@@ -64,19 +64,25 @@ export default function GuardStatusWidget() {
   const elapsedMs = onDuty && openShift?.timeIn ? now - openShift.timeIn.getTime() : 0
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-3">
       {/*
-        A solid status pill, not a tinted bordered box.
+        NO CONTAINER (2026-12-13, by request), matching StatusBadge and the
+        sidebar's counts: duty is the ink and the dot, with no box behind it.
 
-        `bg-pill-success` is the system's own solid pair (#ECFDF5 / #047857 in
-        light, redefined in dark) rather than the `bg-success/10` translucent
-        fill this carried. A 10% fill is a different colour on every surface it
-        lands on, and this one lands on the top bar, which is the canvas, not a
-        card — so it read a shade off from every other success tone in the app.
+        It was a solid `bg-pill-success` pill. This is a <span>, not a
+        button — the control is the Clock in / Clock out button beside it —
+        so it is a status like any other, and the last filled pill in either
+        portal went with the rest. The wrapper's gap went 2 -> 3 to replace
+        the breathing room the pill's own `px-3` was providing between this
+        text and that button.
+
+        `h-9` STAYS. It matches the button's height, and it is what keeps
+        this text on the top bar's centre line now that no fill shows where
+        the box would have been.
       */}
       <span
-        className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-small font-medium ${
-          onDuty ? 'bg-pill-success text-pill-success-fg' : 'bg-pill-neutral text-pill-neutral-fg'
+        className={`inline-flex h-9 shrink-0 items-center gap-2 text-small font-medium ${
+          onDuty ? 'text-pill-success-fg' : 'text-text-secondary'
         }`}
         title={error || undefined}
       >
