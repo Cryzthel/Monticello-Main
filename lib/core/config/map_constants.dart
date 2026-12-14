@@ -2,6 +2,7 @@
 // full material import here would let UI creep into it.
 import 'dart:ui' show Color;
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:latlong2/latlong.dart';
 
 import 'package:monticello_villas_app/core/config/subdivision_boundary.dart';
@@ -70,14 +71,60 @@ class MapConstants {
   /// `dart_defines.example.json` with the real token. Without it the app
   /// falls back to free basemaps (see [hasMapboxToken]). For production, also
   /// lock the token to your bundle IDs / URLs in the Mapbox dashboard.
-  static const String mapboxAccessToken =
+  static const String _compiledToken =
       String.fromEnvironment('MAPBOX_ACCESS_TOKEN');
 
-  /// True once a real Mapbox token is present (lets the app fall back to free
-  /// basemaps in dev if the token is ever blanked out).
-  static bool get hasMapboxToken =>
-      mapboxAccessToken.startsWith('pk.') &&
-      mapboxAccessToken != 'YOUR_MAPBOX_ACCESS_TOKEN';
+  /// Where the token is kept for builds that did NOT get the dart-define.
+  ///
+  /// Gitignored. The directory around it is declared in pubspec.yaml, so
+  /// Flutter bundles whatever is there and bundles nothing when it is empty
+  /// — which is the state of a fresh clone, on purpose.
+  static const String tokenAssetPath = 'assets/secrets/mapbox_token.txt';
+
+  static String? _assetToken;
+
+  /// The token this build will actually use.
+  ///
+  /// ── WHY THIS IS NO LONGER JUST A `fromEnvironment` ────────────────
+  ///
+  /// It was, and being build-time ONLY meant every way of starting the app
+  /// except two build scripts produced a map that could not draw.
+  /// `flutter run`, the Run button and F5 all compiled it as the empty
+  /// string; `setAccessToken('')` then succeeds without throwing, so the
+  /// screen showed a notice where a map should be. Documenting the flag did
+  /// not fix it, twice. People run apps, not flags.
+  ///
+  /// The dart-define stays FIRST: release builds and CI pass it, and a
+  /// compiled token needs no file on disk. The gitignored asset is read only
+  /// when it is absent. Both end up in the bundle, which is what a `pk.`
+  /// public token is for — it is already in every shipped APK. What neither
+  /// does is put the token in git, which is the line that actually matters
+  /// and the one push protection enforces.
+  static String get mapboxAccessToken =>
+      _looksReal(_compiledToken) ? _compiledToken : (_assetToken ?? '');
+
+  static bool _looksReal(String token) =>
+      token.startsWith('pk.') && token != 'YOUR_MAPBOX_ACCESS_TOKEN';
+
+  /// True once a real Mapbox token is present. Synchronous on purpose — every
+  /// map widget reads it in `build`, so [resolveAccessToken] must have run
+  /// before the first frame. main.dart awaits it.
+  static bool get hasMapboxToken => _looksReal(mapboxAccessToken);
+
+  /// Reads [tokenAssetPath] when the build carries no compiled token.
+  ///
+  /// Call once, before `runApp`. Never throws: a missing or unreadable file
+  /// leaves the app tokenless, which both maps already report clearly.
+  static Future<void> resolveAccessToken() async {
+    if (_looksReal(_compiledToken)) return;
+    try {
+      final token = (await rootBundle.loadString(tokenAssetPath)).trim();
+      if (_looksReal(token)) _assetToken = token;
+    } catch (_) {
+      // Nothing in the bundle. hasMapboxToken stays false and the maps draw
+      // MapTokenNotice, which names the fix.
+    }
+  }
 
   // Mapbox style IDs — the same identifiers Mapbox's native SDKs address as
   // `mapbox://styles/<id>` (see [mapboxStyleUri]); `flutter_map` instead

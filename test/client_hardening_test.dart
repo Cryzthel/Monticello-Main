@@ -107,6 +107,71 @@ void main() {
     });
   });
 
+  group('the Mapbox token never enters git', () {
+    // The token now has two homes, and NEITHER is a tracked file:
+    // dart_defines.json (the dart-define) and assets/secrets/mapbox_token.txt
+    // (read at startup when the dart-define is absent). Both are gitignored.
+    //
+    // This matters more than the usual tidiness argument. GitHub push
+    // protection blocked this exact token once before, and unpicking it cost
+    // a filter-branch across 43 commits.
+
+    test('the asset holding it is gitignored', () {
+      final ignore = File('.gitignore').readAsStringSync();
+      expect(ignore, contains('assets/secrets/mapbox_token.txt'));
+      expect(ignore, contains('dart_defines.json'));
+    });
+
+    test('and no tracked file carries one', () {
+      // `pk.` followed by a long run is the shape of a Mapbox public token.
+      // 60+, not 20+. A real Mapbox public token is ~89 characters, while
+      // `pk.your-public-mapbox-token` in dart_defines.example.json and the
+      // fake in mapbox_token_resolve_test.dart are both under 45 — and
+      // both SHOULD be committed. A threshold no placeholder can reach
+      // keeps this test about real leaks instead of about spelling.
+      final tokenish = RegExp(r'pk\.[A-Za-z0-9_-]{60,}');
+      final roots = <String>['lib', 'test', 'android', 'ios', 'tool'];
+      final offenders = <String>[];
+
+      for (final root in roots) {
+        final dir = Directory(root);
+        if (!dir.existsSync()) continue;
+        for (final entity in dir.listSync(recursive: true)) {
+          if (entity is! File) continue;
+          if (!RegExp(r'\.(dart|yaml|json|xml|plist|gradle|kts|txt)$')
+              .hasMatch(entity.path)) {
+            continue;
+          }
+          if (tokenish.hasMatch(entity.readAsStringSync())) {
+            offenders.add(entity.path);
+          }
+        }
+      }
+      for (final f in const ['pubspec.yaml', 'README.md', 'firebase.json']) {
+        if (File(f).existsSync() &&
+            tokenish.hasMatch(File(f).readAsStringSync())) {
+          offenders.add(f);
+        }
+      }
+
+      final named = offenders.join(', ');
+      expect(offenders, isEmpty,
+          reason: 'these tracked files look like they contain a Mapbox '
+              'token: $named');
+    });
+
+    test('and the example file still holds only a placeholder', () {
+      // It is committed and SHOULD contain `pk.something` — that is what
+      // tells whoever copies it what shape the value takes. What it must not
+      // contain is a token long enough to be real.
+      final example = File('dart_defines.example.json');
+      expect(example.existsSync(), isTrue);
+      final body = example.readAsStringSync();
+      expect(body, contains('pk.'));
+      expect(body, isNot(matches(r'pk\.[A-Za-z0-9_-]{60,}')));
+    });
+  });
+
   group('the incident description is capped', () {
     // The submit path checked `isEmpty` and `length < 10` and no ceiling, and
     // the field is `maxLines: null`, so the only limit was Firestore's 1 MB

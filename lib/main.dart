@@ -81,13 +81,20 @@ Future<void> main() async {
     ),
   );
 
+  // Resolve BEFORE the token is handed to Mapbox and before the first frame:
+  // every map widget reads MapConstants.hasMapboxToken synchronously in
+  // `build`, so a token that arrived later would leave the maps showing the
+  // "token missing" notice for the whole session. Runs on web too — the
+  // raster basemaps there use the same token in their tile URLs.
+  await _bootStep('Mapbox token', MapConstants.resolveAccessToken);
+
   // `mapbox_maps_flutter` ships Android and iOS implementations only — there is
   // no web plugin — so on Flutter web this call reaches a method channel that
   // nothing is registered against and throws MissingPluginException. Guarded on
   // BOTH counts: skipped entirely off-device, and wrapped anyway in case the
   // native side is unavailable for some other reason.
   if (!kIsWeb) {
-    await _bootStep('Mapbox access token', () async {
+    await _bootStep('Mapbox SDK token', () async {
       MapboxOptions.setAccessToken(MapConstants.mapboxAccessToken);
     });
   }

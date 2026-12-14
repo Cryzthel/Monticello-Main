@@ -81,3 +81,8 @@ release-symbols/
 .env
 .env.local
 .env*.local
+
+# The Mapbox token for builds started without the dart-define. Same value
+# as dart_defines.json, read at startup by MapConstants.resolveAccessToken.
+# Never commit it: GitHub push protection has blocked this token before.
+assets/secrets/mapbox_token.txt
