@@ -216,6 +216,11 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
   /// or not.
   bool _touchedSinceIdle = false;
 
+  /// True while a return is in flight. The ease lands on the perimeter, and a
+  /// point ON the ring can read as outside it, so without this the landing's
+  /// own idle starts another return and the pin walks.
+  bool _returning = false;
+
   /// The camera the map OPENS on, built exactly once.
   ///
   /// Load-bearing, not a micro-optimisation: `CameraViewportState` compares by
@@ -626,6 +631,16 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
   /// pulled inside, and "Outside Monticello Villas" flickers on again at the
   /// end of the animation that exists to clear it.
   Future<void> _returnInside(ll.LatLng outside) async {
+    if (_returning) return;
+    _returning = true;
+    try {
+      await _returnInsideImpl(outside);
+    } finally {
+      _returning = false;
+    }
+  }
+
+  Future<void> _returnInsideImpl(ll.LatLng outside) async {
     final snapped = MapConstants.clampToSubdivision(outside);
     // Before the polygon loads, the box clamp can itself land outside the
     // ring; the last valid pin is then the only coordinate known good.
@@ -716,8 +731,16 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     _dragging.value = false;
 
     // An easeTo landing, or the map's first settle, with no finger involved.
-    // Nothing the resident did, so nothing to commit.
-    if (!_touchedSinceIdle) return;
+    // Nothing the resident DID, so nothing to commit — but the fence is still
+    // checked below, because this gate is how the pin got stranded outside.
+    //
+    // _onPointerUp clears this flag whenever no camera-change event is in
+    // flight, so a drag that settles a beat after the finger lifts arrives
+    // here with the gate shut. The whole geofence correction sat behind it:
+    // no check, no return, pin outside, and a form that cannot be submitted
+    // because the coordinate it holds is not in the subdivision. The
+    // animation was never the bug — the check simply was not running.
+    final committing = _touchedSinceIdle;
     _touchedSinceIdle = false;
 
     // The camera's own word on where it stopped. Camera-change events cross a
@@ -745,12 +768,14 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     // gate, the road frontage — and returning them to wherever the pin was
     // before threw that intent away and made them drag the whole way again.
     if (!MapConstants.containsInSubdivision(centre)) {
-      HapticFeedback.heavyImpact();
+      if (_returning) return;
+      if (committing) HapticFeedback.heavyImpact();
       _showOutOfBounds();
       unawaited(_returnInside(centre));
       return;
     }
 
+    if (!committing) return;
     if (centre == widget.selected) return;
     HapticFeedback.selectionClick();
     if (mounted) setState(() => _showWarning = false);
