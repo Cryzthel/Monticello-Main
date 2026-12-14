@@ -55,6 +55,12 @@ smoothness from the **profile** configuration, never from a debug build: the
 Dart VM runs unoptimized in debug and panning judders in ways a release build
 never does.
 
+If you would rather not pass the flag at all, put the same token in
+`assets/secrets/mapbox_token.txt` (also gitignored). The app reads it at
+startup when the dart-define is absent, so a plain `flutter run` draws maps
+too. The flag still wins when both are present, and release builds and CI
+use it.
+
 `dart_defines.json` is gitignored and holds the token. Copy
 `dart_defines.example.json` and fill it in; never commit the real one.
 

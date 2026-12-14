@@ -89,6 +89,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    # Holds mapbox_token.txt, which is gitignored. Declared as a
+    # DIRECTORY so a clone without the file still builds; Flutter bundles
+    # whatever is present. See MapConstants.resolveAccessToken.
+    - assets/secrets/
     - assets/geo/
     - assets/onboarding/
     - assets/sounds/
