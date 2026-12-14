@@ -23,11 +23,19 @@ class LocationStatusChip extends StatelessWidget {
   final LocationAccess access;
   final VoidCallback onTap;
 
-  /// The few words the chip carries for each state.
+  /// The few words the chip SHOWS for each state.
+  ///
+  /// Empty for [LocationAccess.denied]: "Show my location" was removed from
+  /// the map overlay by request (2026-12-14). The chip itself stays — it is
+  /// the only way back to the system prompt once a resident has refused, and
+  /// deleting it would leave them with a permanently pin-less map and nothing
+  /// to tap. It simply renders as the GPS icon alone now.
+  ///
+  /// Screen readers still get words: see [actionLabelFor].
   static String labelFor(LocationAccess access) {
     switch (access) {
       case LocationAccess.denied:
-        return 'Show my location';
+        return '';
       case LocationAccess.deniedForever:
         return 'Location blocked · Settings';
       case LocationAccess.servicesOff:
@@ -40,6 +48,17 @@ class LocationStatusChip extends StatelessWidget {
         return '';
     }
   }
+
+  /// What the chip DOES, in words, for assistive technology.
+  ///
+  /// Separate from [labelFor] because a control that shows no text is still a
+  /// control: an icon-only tap target announced as an unlabelled button is
+  /// unusable with TalkBack, and "clean overlay" was a request about the
+  /// visual design, not about who gets to use the map.
+  static String actionLabelFor(LocationAccess access) =>
+      access == LocationAccess.denied
+          ? 'Show my location'
+          : labelFor(access);
 
   /// What tapping the chip does, then where that left things:
   ///
@@ -81,7 +100,7 @@ class LocationStatusChip extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: label,
+      label: actionLabelFor(access),
       excludeSemantics: true,
       child: Material(
         color: AppColors.backgroundSecondary,
@@ -94,7 +113,13 @@ class LocationStatusChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            // Square padding with no text, so the icon sits in a round pill
+            // rather than a stadium with a gap where words used to be. 8 all
+            // round keeps the tap target at 30px — still comfortably past the
+            // 24px Material minimum for a secondary control.
+            padding: label.isEmpty
+                ? const EdgeInsets.all(8)
+                : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -103,15 +128,20 @@ class LocationStatusChip extends StatelessWidget {
                   size: 14,
                   color: blocked ? AppColors.danger : AppColors.accentPrimary,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: sfPro(
-                    fontSize: AppFontSize.micro,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                // The gap travels with the text: an empty Text still occupies
+                // the SizedBox beside it, which is how an "icon-only" chip
+                // ends up visibly lopsided.
+                if (label.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: sfPro(
+                      fontSize: AppFontSize.micro,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

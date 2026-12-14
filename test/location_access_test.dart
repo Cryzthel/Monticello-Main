@@ -243,10 +243,15 @@ void main() {
         LocationAccess.servicesOff,
         LocationAccess.unavailable,
       ];
+      // Spoken labels, not shown ones: "Show my location" was taken off the
+      // map overlay (2026-12-14), so the denied chip is the icon alone. The
+      // invariant the test was written for — no two states sound alike, and
+      // none is nameless — now lives on actionLabelFor.
       final labels = [...states, LocationAccess.approximate]
-          .map(LocationStatusChip.labelFor);
+          .map(LocationStatusChip.actionLabelFor);
       expect(labels.toSet(), hasLength(states.length + 1));
       expect(labels, everyElement(isNotEmpty));
+      expect(LocationStatusChip.labelFor(LocationAccess.denied), isEmpty);
     });
   });
 

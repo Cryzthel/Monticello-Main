@@ -17,6 +17,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
+import 'package:monticello_villas_app/core/location/position_fix.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/features/map/widgets/map_pin.dart';
 import 'package:monticello_villas_app/core/widgets/map_controls.dart';
@@ -87,9 +88,27 @@ class IncidentMapPicker extends StatefulWidget {
   State<IncidentMapPicker> createState() => _IncidentMapPickerState();
 }
 
-class _IncidentMapPickerState extends State<IncidentMapPicker> {
+class _IncidentMapPickerState extends State<IncidentMapPicker>
+    with SingleTickerProviderStateMixin {
   /// `right-4` / `top-4`: the control stack's distance from the map edge.
   static const double _controlInset = 16;
+
+  /// Drives the geofence return; see [_easeBackInside]. Held here rather than
+  /// created per snap so a second drag past the fence interrupts the first
+  /// animation instead of racing it.
+  AnimationController? _snapBack;
+
+  /// The OS "reduce motion" switch. Read in [didChangeDependencies] and
+  /// cached: the snap runs from an async continuation, where reaching into
+  /// the MediaQuery would register this State as a dependent of an
+  /// InheritedElement it no longer has a safe handle on.
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+  }
 
   MapboxMap? _map;
 
@@ -226,6 +245,10 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
   void dispose() {
     _warningTimer?.cancel();
     _noFixTimer?.cancel();
+    // Stops the ticker before the State goes; a controller left running
+    // against a dead vsync is a leak the framework asserts on in debug.
+    _snapBack?.dispose();
+    _snapBack = null;
     _dragging.dispose();
     _liveCentre.dispose();
     super.dispose();
@@ -375,31 +398,42 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
       if (!mounted) return;
     }
 
-    try {
-      final pos = await geo.Geolocator.getCurrentPosition(
-        desiredAccuracy: geo.LocationAccuracy.high,
-      ).timeout(const Duration(seconds: 5));
-      final here = ll.LatLng(pos.latitude, pos.longitude);
+    // Staged cached → network → GPS. This used to be one high-accuracy read
+    // with a FIVE second timeout, which indoors is a coin toss, and every
+    // loss was reported to the resident as a failure of their phone's
+    // settings. Same defect as the home map's, same fix.
+    final found = await const PositionFixFinder().find();
+    if (!mounted) return;
+    if (!found.isFound) {
+      _showNoFix(found.outcome);
+      return;
+    }
+    final pos = found.position!;
+    final here = ll.LatLng(pos.latitude, pos.longitude);
 
-      // Outside the premises, centre but do not pin — an incident cannot be
-      // filed against a lot the resident is not standing in.
-      final inside = MapConstants.containsInSubdivision(here);
-      await _moveCameraTo(here, duration: 420);
-      if (!mounted) return;
-      if (inside) {
-        widget.onChanged(here);
-      } else {
-        _showOutOfBounds();
-      }
-    } catch (_) {
-      // Services off, permission refused, or nothing acquired indoors inside
-      // the timeout. Say so rather than letting the tap look ignored.
-      if (mounted) _showNoFix();
+    // Outside the premises, centre but do not pin — an incident cannot be
+    // filed against a lot the resident is not standing in.
+    final inside = MapConstants.containsInSubdivision(here);
+    await _moveCameraTo(here, duration: 420);
+    if (!mounted) return;
+    if (inside) {
+      widget.onChanged(here);
+    } else {
+      _showOutOfBounds();
     }
   }
 
-  void _showNoFix() {
-    setState(() => _showNoLocation = true);
+  /// The tint the no-fix bar carries. Green while the phone is still looking,
+  /// red only when it cannot look at all. Never amber.
+  Color _noFixTint = AppColors.accentPrimary;
+
+  void _showNoFix(PositionFixOutcome outcome) {
+    setState(() {
+      _showNoLocation = true;
+      _noFixTint = outcome == PositionFixOutcome.unavailable
+          ? AppColors.danger
+          : AppColors.accentPrimary;
+    });
     _noFixTimer?.cancel();
     _noFixTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showNoLocation = false);
@@ -554,6 +588,70 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
 
   /// Moves the camera. Its idle never commits, because no finger touched the
   /// map for it — see [_touchedSinceIdle].
+  /// The geofence return, on a curve this code owns.
+  ///
+  /// ── WHY NOT easeTo ──────────────────────────────────────────────────────
+  /// `MapAnimationOptions` carries a duration and a delay and nothing else:
+  /// there is no curve to pass, so every camera move the SDK runs for us has
+  /// the same timing, and a correction the resident did not ask for lands
+  /// with exactly the same weight as one they did. Driving the interpolation
+  /// here — a controller, a curve, `setCamera` per frame — is the only way to
+  /// decide how the return FEELS.
+  ///
+  /// DECELERATION, NOT A SPRING. An overshooting curve was the obvious
+  /// reading of "bounce back", and it is wrong here: the target is a point on
+  /// the perimeter, so any overshoot along the travel direction carries the
+  /// pin straight back OUT through the fence it was just pulled inside, and
+  /// the "Outside Monticello Villas" label flickers back on at the end of the
+  /// animation that exists to clear it. [Curves.easeOutCubic] leaves quickly,
+  /// arrives slowly, and never passes the point it is going to.
+  Future<void> _easeBackInside(ll.LatLng from, ll.LatLng target) async {
+    final map = _map;
+    if (map == null) return;
+    _snapBack?.dispose();
+    if (_reduceMotion) {
+      // Honour the OS switch: no interpolation at all, just be there.
+      await _moveCameraTo(target, duration: 0);
+      return;
+    }
+    final controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _snapBack = controller;
+    final curve = CurvedAnimation(parent: controller, curve: Curves.easeOutCubic);
+
+    void apply() {
+      final t = curve.value;
+      final lat = from.latitude + (target.latitude - from.latitude) * t;
+      final lng = from.longitude + (target.longitude - from.longitude) * t;
+      // Fire and forget per frame: awaiting a platform call inside a ticker
+      // callback would queue frames behind the channel and produce exactly
+      // the stutter this is meant to remove.
+      unawaited(_setCameraQuietly(map, ll.LatLng(lat, lng)));
+    }
+
+    curve.addListener(apply);
+    try {
+      await controller.forward();
+    } on TickerCanceled {
+      // Interrupted by another drag; the newer snap owns the camera now.
+    } finally {
+      curve.removeListener(apply);
+      if (identical(_snapBack, controller)) _snapBack = null;
+      controller.dispose();
+    }
+  }
+
+  Future<void> _setCameraQuietly(MapboxMap map, ll.LatLng at) async {
+    try {
+      await map.setCamera(CameraOptions(center: _toPoint(at), bearing: 0));
+    } catch (_) {
+      // The view went away mid-animation; the controller's own disposal
+      // stops the rest.
+    }
+  }
+
   Future<void> _moveCameraTo(ll.LatLng target, {int duration = 380}) async {
     final map = _map;
     if (map == null) return;
@@ -662,7 +760,9 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
       // badge does not sit on "Outside Monticello Villas" after the snap.
       _liveCentre.value = target;
       widget.liveCentre?.value = target;
-      _moveCameraTo(target, duration: 420);
+      // From where the resident actually left it, on a decelerating curve.
+      // See [_easeBackInside] for why this is not easeTo and not a spring.
+      unawaited(_easeBackInside(centre, target));
       if (target != widget.selected) {
         widget.onChanged(target);
         unawaited(_refreshNearbyLots(target));
@@ -990,8 +1090,17 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                         duration: const Duration(milliseconds: 220),
                         child: label == null
                             ? const SizedBox.shrink()
+                            // Compact (2026-12-14, by request): this sits ON
+                            // the imagery the resident is reading to place a
+                            // pin, and at the old size it covered a strip of
+                            // it to say four words. Smaller type, a smaller
+                            // icon, half the padding and a tighter corner.
+                            // It stays legible on satellite because the glass
+                            // behind it is near-opaque, not because it is big.
                             : _GlassBar(
                                 key: ValueKey(label),
+                                compact: true,
+                                radius: AppRadius.xs,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -1000,16 +1109,16 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                                           ? PhosphorIconsFill.gpsSlash
                                           : PhosphorIconsFill.handGrabbing,
                                       color: widget.radarColor,
-                                      size: 16,
+                                      size: 13,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 5),
                                     Flexible(
                                       child: Text(
                                         label,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: sfPro(
-                                          fontSize: AppFontSize.caption,
+                                          fontSize: AppFontSize.micro,
                                           color: AppColors.textSecondary,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -1031,16 +1140,17 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                 bottom: 8,
                 child: _GlassBar(
                   radius: AppRadius.md,
-                  borderColor: AppColors.warning.withValues(alpha: 0.40),
+                  borderColor: _noFixTint.withValues(alpha: 0.40),
                   child: Row(
                     children: [
-                      const Icon(PhosphorIconsFill.gpsSlash,
-                          color: AppColors.warning, size: 18),
+                      Icon(PhosphorIconsFill.gpsSlash,
+                          color: _noFixTint, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          "Couldn't get your location. Check that location "
-                          'is on.',
+                          _noFixTint == AppColors.danger
+                              ? 'Location is off. Turn it on to use this.'
+                              : 'Still finding you — stay put a moment.',
                           style: sfPro(
                             fontSize: AppFontSize.micro,
                             fontWeight: FontWeight.w500,
@@ -1115,11 +1225,17 @@ class _GlassBar extends StatelessWidget {
     required this.child,
     this.radius = AppRadius.sm,
     this.borderColor,
+    this.compact = false,
   });
 
   final Widget child;
   final double radius;
   final Color? borderColor;
+
+  /// Tighter padding, for a bar that is a passing status rather than
+  /// something to read. Opt-in so the two bars that are NOT transient keep
+  /// the roomier original.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1128,7 +1244,9 @@ class _GlassBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: compact
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             // Dense rather than lightly translucent: these sit on SATELLITE
             // imagery, a busy unpredictable backdrop where a thin white loses
