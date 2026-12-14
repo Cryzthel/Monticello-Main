@@ -474,10 +474,24 @@ service cloud.firestore {
       // the Guardhouse's File a report (FileReportModal), whose reporterUid is
       // the guard's own uid — a guard has no residents document, so a
       // resident-only check would stop the guardhouse filing at all.
+      // `description` is capped the way every other free-text field in this
+      // file is (resolution notes 10..1000, rating comment ..500,
+      // overrideReason 3..280). It was the one that was not, so its only
+      // ceiling was Firestore's 1 MB document limit — reachable by a tampered
+      // client, and every byte then has to render in the Admin and Security
+      // tables. 1000 matches the resolution-notes figure, and
+      // kIncidentDescriptionMax in report_incident_screen.dart.
+      //
+      // MAX ONLY, read through get() with a default. A minimum, or an
+      // `is string` requirement, would be a new obligation on every writer
+      // of this collection rather than a limit on one — the security portal
+      // files incidents here too — and the app already enforces its own
+      // 10-character floor before submit.
       allow create: if isSignedIn()
         && request.resource.data.reporterUid == request.auth.uid
         && (isVerifiedResident() || isSecurityStaff())
         && request.resource.data.get('status', 'pending') == 'pending'
+        && request.resource.data.get('description', '').size() <= 1000
         && !request.resource.data.keys().hasAny(workflowFields().removeAll(['status']))
         && !('residentRating' in request.resource.data);
 

@@ -30,6 +30,14 @@ import 'package:monticello_villas_app/features/property/data/subdivision_directo
 import 'package:monticello_villas_app/features/property/services/lot_reference_store.dart';
 import 'package:monticello_villas_app/features/incidents/pin_placement.dart';
 
+/// The ceiling on an incident's free-text description, in characters.
+///
+/// Mirrored by `firestore.rules`, which refuses a longer one on create. The
+/// client cap is the courtesy — it stops the typing rather than losing the
+/// report at submit — and the rule is the enforcement, because a cap that
+/// lives only in the app is a cap only honest clients keep.
+const int kIncidentDescriptionMax = 1000;
+
 class ReportIncidentScreen extends StatefulWidget {
   const ReportIncidentScreen({super.key});
 
@@ -1449,12 +1457,27 @@ class _MapStep extends StatelessWidget {
           // it can while still looking like somewhere to write a sentence
           // rather than a name, and takes exactly as much room as the
           // description actually needs.
+          // CAPPED, like every other free-text field the app submits.
+          //
+          // `maxLines: null` above lets the box grow for as long as someone
+          // keeps typing, and nothing downstream stopped them: the submit
+          // path checks `isEmpty` and `length < 10` and no ceiling, and the
+          // rules write the field without reading its size. The practical
+          // limit was Firestore's 1 MB document, which is not a limit a
+          // resident should be able to walk into — and a report that large
+          // still has to render in the Admin and Security tables.
+          //
+          // 1000 matches the resolution notes' ceiling in firestore.rules,
+          // which is this project's existing figure for a long free-text
+          // field. The counter is Flutter's default, as on the rating
+          // prompt's 500-character comment.
           _FormField(
             controller: descCtrl,
             label: 'Incident details',
             hint: 'Enter your incident details…',
             minLines: 2,
             maxLines: null,
+            maxLength: kIncidentDescriptionMax,
           ),
           if (descError != null) ...[
             const SizedBox(height: 8),
@@ -1566,6 +1589,7 @@ class _FormField extends StatelessWidget {
     required this.hint,
     this.maxLines = 1,
     this.minLines,
+    this.maxLength,
   });
 
   final TextEditingController controller;
@@ -1573,6 +1597,7 @@ class _FormField extends StatelessWidget {
   final String hint;
   final int? maxLines;
   final int? minLines;
+  final int? maxLength;
 
   // ── THE SHARED METRICS ────────────────────────────────────────────────────
   // Every number the form's inputs use lives here, and every field reads them.
@@ -1615,6 +1640,7 @@ class _FormField extends StatelessWidget {
       label: label,
       maxLines: maxLines,
       minLines: minLines,
+      maxLength: maxLength,
     );
   }
 }

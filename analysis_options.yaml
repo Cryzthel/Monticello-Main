@@ -2,7 +2,14 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   errors:
-    avoid_print: ignore
+    # `print` is the one logging call main.dart cannot silence. It reassigns
+    # `debugPrint` to a no-op under kReleaseMode, which covers all 34 call
+    # sites and every future one in a single line — but `print` is a dart:core
+    # function, not a reassignable hook, so a release build would carry
+    # whatever it was given straight to logcat. There are none in lib/ today;
+    # this keeps it that way, and makes the analyzer the thing that remembers
+    # rather than a reviewer. Developer tooling under tool/ opts out per line.
+    avoid_print: warning
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
