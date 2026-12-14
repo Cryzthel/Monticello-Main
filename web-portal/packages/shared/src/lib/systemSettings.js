@@ -1,3 +1,4 @@
+import { attachGuardPhotos } from '@shared/lib/guardPhotos'
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { subscribeWithRetry } from '@shared/lib/liveSubscribe'
 import { auth, db } from '@shared/lib/firebase'
@@ -75,15 +76,20 @@ function stamp() {
  *
  * @param {object} groups e.g. `{ sos: {...} }` or several groups at once.
  */
-export function saveSettings(groups) {
+export async function saveSettings(groups) {
   const batch = writeBatch(db)
   const stamped = stamp()
   batch.set(settingsRef(), { ...groups, ...stamped }, { merge: true })
   if (Array.isArray(groups?.sos?.hotlines)) {
+    // Each number that belongs to a guard carries their uid and photo, so
+    // the resident app can put a face on the row. Resolved BEFORE the batch
+    // commits, and never throwing: a lookup that fails writes the numbers
+    // exactly as they were typed. See attachGuardPhotos.
+    const smsRecipients = await attachGuardPhotos(
+      groups.sos.hotlines.slice(0, SMS_RECIPIENTS_MAX),
+    )
     batch.set(doc(db, SETTINGS_COLLECTION, 'resident_sos'), {
-      smsRecipients: groups.sos.hotlines
-        .slice(0, SMS_RECIPIENTS_MAX)
-        .map(({ label, number }) => ({ label, number })),
+      smsRecipients,
       ...stamped,
     })
   }

@@ -81,12 +81,26 @@ Future<void> _advance(WidgetTester tester,
 class _Sms {
   final List<SosPayload> sent = [];
   final List<String> singles = [];
+
+  /// Each composer opened, as the list of numbers it was addressed to.
+  final List<List<String>> groups = [];
   bool available = true;
+
+  /// True once the group composer has refused: the dialog then falls back to
+  /// texting the first guard alone, and this lets a test watch that happen.
+  bool groupAvailable = true;
 
   Future<bool> one(SosPayload payload, SmsRecipient to) async {
     sent.add(payload);
     singles.add(to.number);
     return available;
+  }
+
+  Future<bool> all(SosPayload payload, List<SmsRecipient> to) async {
+    if (!available || !groupAvailable) return false;
+    sent.add(payload);
+    groups.add([for (final r in to) r.number]);
+    return true;
   }
 }
 
@@ -103,6 +117,9 @@ Future<void> _open(WidgetTester tester, _Dispatcher dispatcher,
     bool offline = false}) async {
   // Always a fake feed: the real one needs a Firebase app.
   final statusFeed = feed ?? _StatusFeed();
+  // One fake, not two: `sms ?? _Sms()` written twice would hand the dialog a
+  // different recorder for each composer and a test would see half the calls.
+  final composer = sms ?? _Sms();
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -117,7 +134,8 @@ Future<void> _open(WidgetTester tester, _Dispatcher dispatcher,
                 // tests below, and the rest are about the countdown.
                 verification:
                     verification ?? () => ResidentVerification.verified,
-                singleComposer: (sms ?? _Sms()).one,
+                singleComposer: composer.one,
+                groupComposer: composer.all,
                 offlineCheck: () async => offline,
               ),
               child: const Text('SOS'),
@@ -202,7 +220,7 @@ void main() {
     expect(find.textContaining('saved on this phone'), findsNothing);
   });
 
-  testWidgets('Send SMS Alert lists the guards; a tap texts that one guard',
+  testWidgets('Send SMS Alert lists the guards; picking one texts only them',
       (tester) async {
     _setGuards();
     final sms = _Sms();
@@ -213,24 +231,114 @@ void main() {
     await tester.tap(find.text('Send SMS Alert'));
     await _advance(tester, frames: 4);
     expect(sms.sent, isEmpty, reason: 'nothing opens until a guard is chosen');
-    expect(find.text('Text a guard'), findsOneWidget);
+    expect(find.text('Text the guardhouse'), findsOneWidget);
     expect(find.text('Main gate'), findsOneWidget);
     expect(find.text('Back gate'), findsOneWidget);
+    expect(find.text('None chosen'), findsOneWidget);
 
+    // Ticking a guard still sends nothing: the send is its own press now, so
+    // a mis-tap in an emergency cannot open a message to the wrong guard.
     await tester.tap(find.text('Back gate'));
     await _advance(tester, frames: 2);
-    expect(sms.singles, ['09078970640']);
-    expect(sms.sent.map((p) => p.alertId), [_Dispatcher.alertId]);
-    expect(find.text('Opened'), findsOneWidget);
+    expect(sms.groups, isEmpty);
+    expect(find.text('1 of 2 chosen'), findsOneWidget);
+    expect(find.text('Text 1 guard'), findsOneWidget);
 
-    // The list stays up to text another guard.
-    await tester.tap(find.text('Main gate'));
+    await tester.tap(find.text('Text 1 guard'));
     await _advance(tester, frames: 2);
-    expect(sms.singles, ['09078970640', '09512801347']);
+    expect(sms.groups, [['09078970640']]);
+    expect(sms.sent.map((p) => p.alertId), [_Dispatcher.alertId]);
+    expect(find.text('Texted'), findsOneWidget);
+
+    // The list stays up, and the sent guard is no longer ticked.
+    expect(find.text('None chosen'), findsOneWidget);
 
     await tester.tap(find.text('Done'));
     await _advance(tester, frames: 4);
-    expect(find.text('Text a guard'), findsNothing);
+    expect(find.text('Text the guardhouse'), findsNothing);
+    SosSmsRecipients.debugSet(const []);
+  });
+
+  testWidgets('Select all ticks every guard and texts them in one message',
+      (tester) async {
+    _setGuards();
+    final sms = _Sms();
+    await _open(tester, _Dispatcher()..outcome = SosDispatchOutcome.queued, sms: sms);
+    await tester.pump(const Duration(seconds: 5));
+    await _advance(tester);
+    await tester.tap(find.text('Send SMS Alert'));
+    await _advance(tester, frames: 4);
+
+    await tester.tap(find.text('Select all'));
+    await _advance(tester, frames: 2);
+    expect(find.text('2 of 2 chosen'), findsOneWidget);
+    expect(find.text('Text 2 guards'), findsOneWidget);
+    // Once everything is ticked the control offers the way back out.
+    expect(find.text('Clear all'), findsOneWidget);
+
+    await tester.tap(find.text('Text 2 guards'));
+    await _advance(tester, frames: 2);
+    // ONE composer, both numbers, in roster order rather than tap order.
+    expect(sms.groups, [['09512801347', '09078970640']]);
+    expect(sms.singles, isEmpty, reason: 'one message, not one per guard');
+    SosSmsRecipients.debugSet(const []);
+  });
+
+  testWidgets('unticking one guard unticks Select all, and the count follows',
+      (tester) async {
+    // The control and the rows read from one set, so they cannot disagree —
+    // this is the test that would catch them being kept in step by hand.
+    _setGuards();
+    await _open(tester, _Dispatcher()..outcome = SosDispatchOutcome.queued);
+    await tester.pump(const Duration(seconds: 5));
+    await _advance(tester);
+    await tester.tap(find.text('Send SMS Alert'));
+    await _advance(tester, frames: 4);
+
+    await tester.tap(find.text('Select all'));
+    await _advance(tester, frames: 2);
+    expect(find.text('Clear all'), findsOneWidget);
+
+    await tester.tap(find.text('Main gate'));
+    await _advance(tester, frames: 2);
+    expect(find.text('1 of 2 chosen'), findsOneWidget);
+    expect(find.text('Select all'), findsOneWidget,
+        reason: 'no longer all of them, so the control says so');
+    expect(find.text('Clear all'), findsNothing);
+
+    // And ticking it again brings Select all back on.
+    await tester.tap(find.text('Main gate'));
+    await _advance(tester, frames: 2);
+    expect(find.text('2 of 2 chosen'), findsOneWidget);
+    expect(find.text('Clear all'), findsOneWidget);
+
+    // Clear all empties it, and the send button goes quiet.
+    await tester.tap(find.text('Clear all'));
+    await _advance(tester, frames: 2);
+    expect(find.text('None chosen'), findsOneWidget);
+    expect(find.text('Choose a guard'), findsOneWidget);
+    SosSmsRecipients.debugSet(const []);
+  });
+
+  testWidgets('a composer that refuses the whole list still reaches one guard',
+      (tester) async {
+    // Messaging apps disagree about separating numbers. If the group composer
+    // will not open, reaching one guard beats reaching none.
+    _setGuards();
+    final sms = _Sms()..groupAvailable = false;
+    await _open(tester, _Dispatcher()..outcome = SosDispatchOutcome.queued, sms: sms);
+    await tester.pump(const Duration(seconds: 5));
+    await _advance(tester);
+    await tester.tap(find.text('Send SMS Alert'));
+    await _advance(tester, frames: 4);
+    await tester.tap(find.text('Select all'));
+    await _advance(tester, frames: 2);
+    await tester.tap(find.text('Text 2 guards'));
+    await _advance(tester, frames: 4);
+
+    expect(sms.groups, isEmpty);
+    expect(sms.singles, ['09512801347'], reason: 'the first of the chosen');
+    expect(find.textContaining("couldn't open a messaging app"), findsNothing);
     SosSmsRecipients.debugSet(const []);
   });
 
@@ -257,16 +365,22 @@ void main() {
     await tester.tap(find.text('Send SMS Alert'));
     await _advance(tester, frames: 4);
     await tester.tap(find.text('Main gate'));
+    await _advance(tester, frames: 2);
+    await tester.tap(find.text('Text 1 guard'));
     await _advance(tester, frames: 4);
 
     expect(find.textContaining("couldn't open a messaging app"), findsOneWidget);
-    expect(find.text('Text a guard'), findsOneWidget);
-    expect(find.text('Opened'), findsNothing);
+    expect(find.text('Text the guardhouse'), findsOneWidget);
+    expect(find.text('Texted'), findsNothing);
+    // The choice survives the failure, so retrying is one press and not a
+    // re-pick in the middle of an emergency.
+    expect(find.text('1 of 2 chosen'), findsOneWidget);
+
     sms.available = true;
-    await tester.tap(find.text('Main gate'));
+    await tester.tap(find.text('Text 1 guard'));
     await _advance(tester, frames: 4);
-    expect(sms.singles, hasLength(2));
-    expect(find.text('Opened'), findsOneWidget);
+    expect(sms.groups, [['09512801347']]);
+    expect(find.text('Texted'), findsOneWidget);
     expect(find.textContaining("couldn't open a messaging app"), findsNothing);
     SosSmsRecipients.debugSet(const []);
   });
@@ -291,6 +405,7 @@ void main() {
               statusStream: _StatusFeed().call,
               verification: () => ResidentVerification.verified,
               singleComposer: sms.one,
+              groupComposer: sms.all,
               offlineCheck: () async => true,
             ),
             child: const Text('SOS'),
@@ -310,12 +425,14 @@ void main() {
     await _advance(tester, frames: 2);
     await tester.tap(find.text('Main gate'));
     await _advance(tester, frames: 2);
+    await tester.tap(find.text('Text 1 guard'));
+    await _advance(tester, frames: 2);
     expect(sms.sent, isEmpty, reason: 'waits for the alert to be built');
 
     gate.complete();
     await _advance(tester, frames: 4);
     expect(sms.sent.map((p) => p.alertId), [_Dispatcher.alertId]);
-    expect(find.text('Opened'), findsOneWidget);
+    expect(find.text('Texted'), findsOneWidget);
     SosSmsRecipients.debugSet(const []);
   });
 

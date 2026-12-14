@@ -929,6 +929,15 @@ const presence = require("./presence");
 exports.onPresenceWrite = presence.onPresenceWrite;
 
 /**
+ * GUARD PHOTOS IN THE RESIDENT SOS MIRROR. A guard changing their photo in
+ * the Guardhouse console updates the copy residents can read, so the offline
+ * SOS list shows the current face. See ./guardPhotoMirror.js.
+ */
+const guardPhotoMirror = require("./guardPhotoMirror");
+
+exports.onStaffPhotoWrite = guardPhotoMirror.onStaffPhotoWrite;
+
+/**
  * STAFF EMAIL SYNC. Copies the caller's own Auth email and verified flag onto
  * their staff record after a verified email change. See ./accountSync.js.
  */

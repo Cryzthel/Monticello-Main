@@ -10,15 +10,39 @@ import 'package:monticello_villas_app/features/contact/widgets/hoa_contact_sheet
 /// One guardhouse number an offline SOS is texted to.
 @immutable
 class SmsRecipient {
-  const SmsRecipient({required this.label, required this.number});
+  const SmsRecipient({
+    required this.label,
+    required this.number,
+    this.uid,
+    this.photoUrl,
+  });
 
   final String label;
   final String number;
 
+  /// The guard account this number belongs to, when the Admin portal could
+  /// match it to one. Null for a line that is not a person — "Main gate" is
+  /// a handset on a desk, and no photo will ever arrive for it.
+  final String? uid;
+
+  /// The guard's profile photo, copied into this mirror by the portal.
+  ///
+  /// It is HERE rather than read from `users/{uid}` because a resident is not
+  /// allowed to read a guard's account (firestore.rules: users/{userId} is
+  /// owner-or-admin), and because the one moment this list is needed is the
+  /// moment the phone has no connection. Mirrored, it arrives with the
+  /// numbers and is cached beside them.
+  final String? photoUrl;
+
   /// Digits and a leading +, as an SMS URI wants them.
   String get dialable => number.replaceAll(RegExp(r'[^\d+]'), '');
 
-  Map<String, String> toJson() => {'label': label, 'number': number};
+  Map<String, String> toJson() => {
+        'label': label,
+        'number': number,
+        if (uid != null) 'uid': uid!,
+        if (photoUrl != null) 'photoUrl': photoUrl!,
+      };
 
   static SmsRecipient? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -26,7 +50,16 @@ class SmsRecipient {
     final number = (json['number'] as Object?)?.toString().trim() ?? '';
     final digits = number.replaceAll(RegExp(r'\D'), '');
     if (number.isEmpty || digits.length < 7 || digits.length > 13) return null;
-    return SmsRecipient(label: label.isEmpty ? number : label, number: number);
+    final uid = (json['uid'] as Object?)?.toString().trim();
+    final photo = (json['photoUrl'] as Object?)?.toString().trim();
+    return SmsRecipient(
+      label: label.isEmpty ? number : label,
+      number: number,
+      uid: (uid == null || uid.isEmpty) ? null : uid,
+      // Only an http(s) URL: anything else is not something to hand to
+      // Image.network, and a bad value must not cost the resident the row.
+      photoUrl: (photo != null && photo.startsWith('http')) ? photo : null,
+    );
   }
 }
 
