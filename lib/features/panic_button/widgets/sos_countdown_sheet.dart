@@ -1068,38 +1068,47 @@ extension on _NoInternetDialogState {
       ),
       content: SizedBox(
         width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _SelectAllRow(
-              allChosen: allChosen,
-              chosen: chosen,
-              total: guards.length,
-              onTap: _opening ? null : _toggleAll,
-            ),
-            const SizedBox(height: 4),
-            for (final g in guards)
-              _GuardRow(
-                guard: g,
-                selected: _selected.contains(g.number),
-                texted: _texted.contains(g.number),
-                onTap: _opening ? null : () => _toggle(g),
+        // SCROLLABLE, because an AlertDialog's content is not by default.
+        // Three guards is the most an administrator can save, but their names
+        // come from a 60-character field, and on a small phone three long
+        // names plus the Select-all row and the note above them are taller
+        // than the dialog. Unscrolled that is a bottom overflow: in release
+        // no exception, just a row of guards the resident cannot reach — in
+        // the one screen where not reaching a guard is the whole problem.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SelectAllRow(
+                allChosen: allChosen,
+                chosen: chosen,
+                total: guards.length,
+                onTap: _opening ? null : _toggleAll,
               ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: sfPro(
-                    fontSize: AppFontSize.footnote,
-                    color: AppColors.dangerInk,
-                    height: 1.4,
+              const SizedBox(height: 4),
+              for (final g in guards)
+                _GuardRow(
+                  guard: g,
+                  selected: _selected.contains(g.number),
+                  texted: _texted.contains(g.number),
+                  onTap: _opening ? null : () => _toggle(g),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: sfPro(
+                      fontSize: AppFontSize.footnote,
+                      color: AppColors.dangerInk,
+                      height: 1.4,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
@@ -1320,20 +1329,31 @@ class _GuardRow extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: texted
-                                  ? AppColors.success.withValues(alpha: 0.12)
-                                  : AppColors.primaryDark.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                            child: Text(
-                              texted ? 'Texted' : 'Guardhouse',
-                              style: sfPro(
-                                fontSize: AppFontSize.micro,
-                                fontWeight: FontWeight.w700,
-                                color: texted ? AppColors.success : AppColors.primaryDark,
+                          // Flexible, like the number beside it. Everything in
+                          // this Row used to be free to take its natural width
+                          // except the number, so on a narrow phone the pill
+                          // alone could overrun the row and paint the striped
+                          // overflow band — which in release is not an
+                          // exception, just a broken-looking row nobody is
+                          // told about. Both children can now give way.
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: texted
+                                    ? AppColors.success.withValues(alpha: 0.12)
+                                    : AppColors.primaryDark.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: Text(
+                                texted ? 'Texted' : 'Guardhouse',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: sfPro(
+                                  fontSize: AppFontSize.micro,
+                                  fontWeight: FontWeight.w700,
+                                  color: texted ? AppColors.success : AppColors.primaryDark,
+                                ),
                               ),
                             ),
                           ),

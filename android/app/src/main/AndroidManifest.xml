@@ -7,6 +7,14 @@
 
          On API 32 and below the system grants notifications implicitly, so
          this is a no-op there. See PushRegistration for where it is asked. -->
+    <!-- Declared HERE, not only in the debug and profile manifests the
+         Flutter template ships. A release build merges neither of those,
+         so without this line the APK's internet access rests entirely on
+         a dependency happening to declare it for us. Firebase does today;
+         a plugin bump that stops would be an app that silently cannot
+         reach anything, in release only, with nothing in the source to
+         explain why. One line removes that. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- ── LOCATION ─────────────────────────────────────────────────────────
          geolocator declares nothing itself. Without these, checkPermission()

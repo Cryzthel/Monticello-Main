@@ -45,6 +45,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+# Kotlin build sessions, written by the Gradle build. Not ignored by the
+# Flutter template, so it shows up as untracked after the first release
+# build and gets swept into a commit by a `git add -A`.
+/android/.kotlin/
 
 # Firebase Admin SDK service account keys — never commit these
 scripts/serviceAccountKey.json
