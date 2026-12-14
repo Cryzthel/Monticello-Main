@@ -53,6 +53,7 @@ Future<void> showSosCountdown(
   SosStatusStream? statusStream,
   ResidentVerification Function()? verification,
   Future<bool> Function(SosPayload payload, SmsRecipient to)? singleComposer,
+  Future<bool> Function(SosPayload payload, List<SmsRecipient> to)? groupComposer,
   Future<bool> Function()? offlineCheck,
 }) async {
   final stream = statusStream ?? watchSosAlert;
@@ -85,6 +86,7 @@ Future<void> showSosCountdown(
     builder: (_) => _NoInternetDialog(
       payload: handoff.payload,
       singleComposer: singleComposer ?? SosSmsFallback.composeTo,
+      groupComposer: groupComposer ?? SosSmsFallback.composeToAll,
       statusStream: stream,
     ),
   );
@@ -781,11 +783,16 @@ class _NoInternetDialog extends StatefulWidget {
   const _NoInternetDialog({
     required this.payload,
     required this.singleComposer,
+    required this.groupComposer,
     required this.statusStream,
   });
 
   final Future<SosPayload> payload;
   final Future<bool> Function(SosPayload payload, SmsRecipient to) singleComposer;
+
+  /// Opens one composer for every guard picked. The fallback when it will
+  /// not open is [singleComposer] with the first of them.
+  final Future<bool> Function(SosPayload payload, List<SmsRecipient> to) groupComposer;
   final SosStatusStream statusStream;
 
   @override
@@ -798,8 +805,12 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
   /// Showing the guard list (after "Send SMS Alert").
   bool _choosing = false;
 
-  /// The guard whose text is being prepared, and the ones already opened.
-  String? _sending;
+  /// The guards picked to text. Keyed by number, which is what identifies a
+  /// row — two guardhouse lines can share a label ("Gate"), never a number.
+  final Set<String> _selected = {};
+
+  /// True while a composer is being opened, and the guards already sent to.
+  bool _opening = false;
   final Set<String> _texted = {};
   String? _error;
   StreamSubscription<SosAlertStatus>? _sub;
@@ -845,26 +856,73 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
         _error = null;
       });
 
-  Future<void> _sendTo(SmsRecipient recipient) async {
-    if (_sending != null) return;
+  /// The guards currently ticked, in roster order (not tap order), so the
+  /// composer's recipient list reads the same way the list on screen does.
+  List<SmsRecipient> get _chosen =>
+      [for (final g in SosSmsRecipients.current) if (_selected.contains(g.number)) g];
+
+  void _toggle(SmsRecipient guard) {
+    HapticFeedback.selectionClick();
     setState(() {
-      _sending = recipient.number;
+      _error = null;
+      if (!_selected.remove(guard.number)) _selected.add(guard.number);
+    });
+  }
+
+  /// Select-all / clear-all. The control mirrors the rows and the rows mirror
+  /// it: there is one source of truth ([_selected]) and both read from it, so
+  /// they cannot disagree.
+  void _toggleAll() {
+    final all = SosSmsRecipients.current;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _error = null;
+      if (_selected.length == all.length) {
+        _selected.clear();
+      } else {
+        _selected
+          ..clear()
+          ..addAll(all.map((g) => g.number));
+      }
+    });
+  }
+
+  /// Opens ONE composer addressed to every ticked guard.
+  ///
+  /// If the multi-recipient composer will not open — a messaging app that
+  /// refuses the list — it falls back to one composer for the first guard
+  /// rather than failing outright, because in this situation reaching one
+  /// guard beats reaching none.
+  Future<void> _sendToSelected() async {
+    if (_opening || _selected.isEmpty) return;
+    final chosen = _chosen;
+    setState(() {
+      _opening = true;
       _error = null;
     });
     SosPayload? payload;
     try {
       // Built while the countdown ran; at most a few seconds more for the
-      // GPS fix if the guard was tapped straight away.
+      // GPS fix if Send was pressed straight away.
       payload = await widget.payload.timeout(const Duration(seconds: 8));
     } catch (_) {
       payload = null;
     }
-    final opened = payload != null && await widget.singleComposer(payload, recipient);
+
+    var opened = false;
+    if (payload != null) {
+      opened = await widget.groupComposer(payload, chosen);
+      if (!opened && chosen.length > 1) {
+        opened = await widget.singleComposer(payload, chosen.first);
+      }
+    }
+
     if (!mounted) return;
     setState(() {
-      _sending = null;
+      _opening = false;
       if (opened) {
-        _texted.add(recipient.number);
+        _texted.addAll(chosen.map((g) => g.number));
+        _selected.clear();
       } else {
         _error = payload == null
             ? "Your alert couldn't be prepared. Call the guardhouse if you can."
@@ -957,9 +1015,24 @@ class _NoInternetDialogState extends State<_NoInternetDialog> {
 }
 
 extension on _NoInternetDialogState {
-  /// "Choose a guard": the guardhouse roster as a list, one tap per text.
+  /// "Text the guardhouse": pick the guards, then open one message.
+  ///
+  /// ── WHY PICKING, AND NOT A TAP PER GUARD ───────────────────────
+  ///
+  /// This list used to send on tap, one guard at a time, which meant a
+  /// resident in an emergency opened the messaging app, pressed Send, came
+  /// back, tapped the next guard, and repeated. Selecting first and sending
+  /// once is fewer actions at the worst possible moment, and "Select all" is
+  /// one of them.
+  ///
+  /// [_selected] is the only state: the Select-all control and every row read
+  /// from it, so ticking the last guard ticks Select all and unticking any
+  /// guard unticks it, with nothing to keep in step by hand.
   Widget _guardPicker(BuildContext context) {
     final guards = SosSmsRecipients.current;
+    final chosen = _selected.length;
+    final allChosen = chosen == guards.length && guards.isNotEmpty;
+
     return AlertDialog(
       backgroundColor: AppColors.backgroundSecondary,
       surfaceTintColor: Colors.transparent,
@@ -973,16 +1046,23 @@ extension on _NoInternetDialogState {
       title: Column(
         children: [
           Text(
-            'Text a guard',
+            'Text the guardhouse',
             textAlign: TextAlign.center,
-            style: sfPro(fontSize: AppFontSize.headline, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+            style: displayFont(
+              fontSize: AppFontSize.headline,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Tap a guard to open your messaging app with your emergency details '
-            'written. Press Send there.',
+            'Choose who to text, then press Send in your messaging app.',
             textAlign: TextAlign.center,
-            style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.textSecondary, height: 1.45),
+            style: sfPro(
+              fontSize: AppFontSize.footnote,
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
           ),
         ],
       ),
@@ -992,47 +1072,203 @@ extension on _NoInternetDialogState {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _SelectAllRow(
+              allChosen: allChosen,
+              chosen: chosen,
+              total: guards.length,
+              onTap: _opening ? null : _toggleAll,
+            ),
+            const SizedBox(height: 4),
             for (final g in guards)
               _GuardRow(
                 guard: g,
-                sending: _sending == g.number,
+                selected: _selected.contains(g.number),
                 texted: _texted.contains(g.number),
-                onTap: () => _sendTo(g),
+                onTap: _opening ? null : () => _toggle(g),
               ),
             if (_error != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
                 child: Text(
                   _error!,
                   textAlign: TextAlign.center,
-                  style: sfPro(fontSize: AppFontSize.footnote, color: AppColors.dangerInk, height: 1.4),
+                  style: sfPro(
+                    fontSize: AppFontSize.footnote,
+                    color: AppColors.dangerInk,
+                    height: 1.4,
+                  ),
                 ),
               ),
           ],
         ),
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      actionsAlignment: MainAxisAlignment.center,
+      actionsPadding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('Done',
-              style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: (_opening || chosen == 0) ? null : _sendToSelected,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.panicOxblood,
+                  disabledBackgroundColor: AppColors.panicOxblood.withValues(alpha: 0.35),
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: Colors.white70,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                ),
+                child: _opening
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(
+                        // The count is in the button because the button is
+                        // what the resident is about to press: "Text 3 guards"
+                        // says what will happen without reading the list back.
+                        switch (chosen) {
+                          0 => 'Choose a guard',
+                          1 => 'Text 1 guard',
+                          _ => 'Text $chosen guards',
+                        },
+                        style: sfPro(
+                          fontSize: AppFontSize.body,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _opening ? null : () => Navigator.of(context).pop(),
+              child: Text(
+                'Done',
+                style: sfPro(
+                  fontSize: AppFontSize.body,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-/// One guard in the picker: initials badge, name, number, and what tapping
-/// will do (text, preparing, or texted already).
+/// The Select-all control: a tick, a label, and how many are chosen.
+class _SelectAllRow extends StatelessWidget {
+  const _SelectAllRow({
+    required this.allChosen,
+    required this.chosen,
+    required this.total,
+    required this.onTap,
+  });
+
+  final bool allChosen;
+  final int chosen;
+  final int total;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final some = chosen > 0 && !allChosen;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            children: [
+              _SelectionTick(selected: allChosen, partial: some),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  allChosen ? 'Clear all' : 'Select all',
+                  style: sfPro(
+                    fontSize: AppFontSize.callout,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                // Live, and said in words rather than as a bare "2/3", which
+                // reads as a score.
+                chosen == 0 ? 'None chosen' : '$chosen of $total chosen',
+                style: sfPro(
+                  fontSize: AppFontSize.caption,
+                  fontWeight: FontWeight.w600,
+                  color: chosen == 0 ? AppColors.textMuted : AppColors.panicOxblood,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tick itself: empty, part-chosen (Select all with some rows ticked), or
+/// chosen. One widget so the control and the rows cannot drift apart.
+class _SelectionTick extends StatelessWidget {
+  const _SelectionTick({required this.selected, this.partial = false});
+
+  final bool selected;
+  final bool partial;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = selected || partial;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOut,
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: on ? AppColors.panicOxblood : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+        border: Border.all(
+          color: on ? AppColors.panicOxblood : AppColors.innerStroke,
+          width: 1.5,
+        ),
+      ),
+      child: on
+          ? Icon(
+              partial ? PhosphorIconsBold.minus : PhosphorIconsBold.check,
+              size: 15,
+              color: Colors.white,
+            )
+          : null,
+    );
+  }
+}
+
+/// One guard in the picker: photo (or initials), name, number, duty state,
+/// and whether they are ticked.
 class _GuardRow extends StatelessWidget {
-  const _GuardRow({required this.guard, required this.sending, required this.texted, required this.onTap});
+  const _GuardRow({
+    required this.guard,
+    required this.selected,
+    required this.texted,
+    required this.onTap,
+  });
 
   final SmsRecipient guard;
-  final bool sending;
+  final bool selected;
   final bool texted;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   static String _initials(String name) {
     final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty && RegExp(r'[A-Za-z]').hasMatch(p[0])).toList();
@@ -1042,90 +1278,143 @@ class _GuardRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: sending ? null : onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.panicOxblood.withValues(alpha: 0.10),
-                  border: Border.all(color: AppColors.panicOxblood.withValues(alpha: 0.25)),
-                ),
-                child: Text(
-                  _initials(guard.label),
-                  style: sfPro(fontSize: AppFontSize.body, fontWeight: FontWeight.w700, color: AppColors.panicOxblood),
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              // The chosen row is tinted and edged rather than only ticked:
+              // at a glance, in the dark, the shape of the list says how many
+              // are chosen without counting ticks.
+              color: selected ? AppColors.panicOxblood.withValues(alpha: 0.06) : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(
+                color: selected ? AppColors.panicOxblood.withValues(alpha: 0.45) : Colors.transparent,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      guard.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sfPro(fontSize: AppFontSize.callout, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryDark.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Text(
-                            'Guardhouse',
-                            style: sfPro(fontSize: AppFontSize.micro, fontWeight: FontWeight.w700, color: AppColors.primaryDark),
-                          ),
+            ),
+            child: Row(
+              children: [
+                _GuardAvatar(photoUrl: guard.photoUrl, initials: _initials(guard.label)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        guard.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sfPro(
+                          fontSize: AppFontSize.callout,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            guard.number,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textMuted),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: texted
+                                  ? AppColors.success.withValues(alpha: 0.12)
+                                  : AppColors.primaryDark.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: Text(
+                              texted ? 'Texted' : 'Guardhouse',
+                              style: sfPro(
+                                fontSize: AppFontSize.micro,
+                                fontWeight: FontWeight.w700,
+                                color: texted ? AppColors.success : AppColors.primaryDark,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              guard.number,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: sfPro(fontSize: AppFontSize.caption, color: AppColors.textMuted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              if (sending)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.panicOxblood),
-                )
-              else if (texted)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(PhosphorIconsFill.checkCircle, size: 18, color: AppColors.success),
-                    const SizedBox(width: 4),
-                    Text('Opened', style: sfPro(fontSize: AppFontSize.caption, fontWeight: FontWeight.w600, color: AppColors.success)),
-                  ],
-                )
-              else
-                const Icon(PhosphorIconsBold.chatText, size: 20, color: AppColors.panicOxblood),
-            ],
+                const SizedBox(width: 8),
+                _SelectionTick(selected: selected),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A guard's photo, or their initials.
+///
+/// ── WHY THE URL IS MIRRORED AND NOT READ LIVE ────────────────────
+///
+/// Two reasons, and either on its own would be enough. A resident may not
+/// read `users/{uid}` — firestore.rules makes a guard's account owner-or-
+/// admin — so there is no live document here to listen to. And this screen
+/// exists for the moment the phone has no connection, when a listener would
+/// have nothing to deliver anyway.
+///
+/// So the portal copies the guard's current photo into the recipients mirror
+/// the app already reads and caches, and this draws whatever arrived with it.
+/// A guard who has set no photo, or a line like "Main gate" that is a handset
+/// rather than a person, falls back to initials — which is most of them.
+class _GuardAvatar extends StatelessWidget {
+  const _GuardAvatar({required this.photoUrl, required this.initials});
+
+  final String? photoUrl;
+  final String initials;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Text(
+      initials,
+      style: sfPro(
+        fontSize: AppFontSize.body,
+        fontWeight: FontWeight.w700,
+        color: AppColors.panicOxblood,
+      ),
+    );
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.panicOxblood.withValues(alpha: 0.10),
+        border: Border.all(color: AppColors.panicOxblood.withValues(alpha: 0.25)),
+      ),
+      child: photoUrl == null
+          ? fallback
+          : Image.network(
+              photoUrl!,
+              width: 42,
+              height: 42,
+              fit: BoxFit.cover,
+              // Offline this throws at once and the initials show, which is
+              // the same thing the resident would have seen before.
+              errorBuilder: (_, __, ___) => Center(child: fallback),
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : Center(child: fallback),
+            ),
     );
   }
 }

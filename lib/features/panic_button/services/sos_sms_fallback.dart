@@ -59,6 +59,32 @@ class SosSmsFallback {
   static Future<bool> composeTo(SosPayload payload, SmsRecipient recipient) =>
       _open([recipient], payload.toSmsBody());
 
+  /// Opens ONE composer addressed to every guard in [recipients].
+  ///
+  /// ── THIS IS THE CASE THE ONE-GUARD PATH WAS AVOIDING ────────────────
+  ///
+  /// The picker used to text one guard per tap, because messaging apps
+  /// disagree about how a list of numbers is separated and a wrong guess
+  /// opens an empty composer. That disagreement is handled now, in
+  /// MainActivity.composeSms: it asks Android for the default SMS package
+  /// and uses `;` for Samsung Messages, which rejects commas, and `,` for
+  /// everyone else. iOS has only one Messages app and takes the
+  /// `/open?addresses=` form.
+  ///
+  /// So several recipients are safe to send together, and the resident gets
+  /// one message to press Send on instead of one per guard — which is the
+  /// point, in the situation this screen exists for.
+  ///
+  /// Returns false if no messaging app could be opened; the caller can then
+  /// fall back to [composeTo] one guard at a time.
+  static Future<bool> composeToAll(
+    SosPayload payload,
+    List<SmsRecipient> recipients,
+  ) =>
+      recipients.isEmpty
+          ? Future.value(false)
+          : _open(recipients, payload.toSmsBody());
+
   static Future<bool> _open(List<SmsRecipient> recipients, String body) async {
     // Android: an explicit SENDTO intent through MainActivity.composeSms,
     // which does not depend on url_launcher resolving an `sms:` URI (the
