@@ -57,6 +57,9 @@ void main() {
       file.parent.createSync(recursive: true);
       file.writeAsBytesSync(data!.buffer.asUint8List());
       // ignore: avoid_print
+      // A developer tool run from the terminal, not app code: this line IS
+      // its output.
+      // ignore: avoid_print
       print('wrote $_out (${image.width}x${image.height})');
     });
   });

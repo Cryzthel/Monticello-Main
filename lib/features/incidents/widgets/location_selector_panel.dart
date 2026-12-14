@@ -115,6 +115,7 @@ class AddressInput extends StatelessWidget {
     this.autofocus = false,
     this.maxLines = 1,
     this.minLines,
+    this.maxLength,
     this.suffix,
     this.onChanged,
     this.onTap,
@@ -140,6 +141,11 @@ class AddressInput extends StatelessWidget {
   /// The height the box has when it is empty, in lines. Only meaningful for a
   /// multi-line field; a single-line one is already one line tall.
   final int? minLines;
+
+  /// Hard ceiling on what can be typed, in characters. Null leaves the
+  /// field unbounded, which is right for an address line and wrong for
+  /// anything that is submitted as free text — see kIncidentDescriptionMax.
+  final int? maxLength;
   final Widget? suffix;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onTap;
@@ -170,6 +176,7 @@ class AddressInput extends StatelessWidget {
       autofocus: autofocus,
       maxLines: maxLines,
       minLines: minLines,
+      maxLength: maxLength,
       onChanged: onChanged,
       onTap: onTap,
       readOnly: readOnly,

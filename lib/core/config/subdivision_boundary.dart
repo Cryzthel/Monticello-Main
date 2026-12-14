@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -22,18 +21,23 @@ class SubdivisionBoundary {
 
   static const String assetPath = 'assets/geo/monticello_villas_boundary.geojson';
 
-  // ── Styling, mirroring BOUNDARY_STYLE in subdivisionBoundary.js ───────────
-  /// Oxblood core stroke.
-  static const Color stroke = Color(0xFF3C0008);
-
-  /// Gold casing drawn beneath [stroke]. Oxblood is very dark, and on satellite
-  /// imagery of vegetation or asphalt a single dark line vanishes; the casing
-  /// gives it a bright halo so one colour scheme works on both basemaps.
-  static const Color casing = Color(0xFFF5C451);
-
-  static const double fillOpacity = 0.07;
-  static const double coreWidth = 2.2;
-  static const double casingWidth = 5.0;
+  // ── THE PAINT LIVES IN BoundaryStyle, NOT HERE ─────────────────────
+  //
+  // This class used to carry its own stroke / casing / fillOpacity /
+  // coreWidth / casingWidth, with the same values as BoundaryStyle and a
+  // comment saying they mirrored BOUNDARY_STYLE in subdivisionBoundary.js.
+  // Nothing read a single one of them.
+  //
+  // They were removed because a SECOND copy is worse than no copy. The
+  // parity test (test/map_boundary_and_pin_test.dart) parses the portal's
+  // JS and checks BoundaryStyle against it — and only BoundaryStyle. These
+  // were unguarded, so a change to the portal's line colour would have been
+  // mirrored into one of the two and left the other stale. The stale one
+  // would have been sitting in the file literally named for the boundary,
+  // which is where anyone looking for the colour looks first.
+  //
+  // The geometry below is this file's job. The paint is BoundaryStyle's, in
+  // core/config/map_constants.dart.
 
   static List<LatLng>? _ring;
 

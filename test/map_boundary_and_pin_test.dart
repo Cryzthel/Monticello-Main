@@ -52,6 +52,30 @@ void main() {
     });
   });
 
+  group('and there is only one copy of it', () {
+    // ── WHY THIS EXISTS ────────────────────────────────────────
+    //
+    // SubdivisionBoundary carried a second set of stroke / casing /
+    // fillOpacity / coreWidth / casingWidth with the same values, and a
+    // comment claiming it mirrored the portal. Nothing read it, and the
+    // group above checks BoundaryStyle ALONE against the portal — so the
+    // duplicate was unguarded, in the file named for the boundary, where
+    // anyone looking for the colour would find it first and use it.
+    //
+    // The values are gone. This keeps them gone: the parity test is only
+    // worth having while there is exactly one thing for it to check.
+    test('subdivision_boundary.dart declares no paint of its own', () {
+      final src =
+          File('lib/core/config/subdivision_boundary.dart').readAsStringSync();
+      expect(src, isNot(contains('Color(0x')));
+      for (final name in const ['stroke', 'casing', 'fillOpacity',
+          'coreWidth', 'casingWidth']) {
+        expect(src, isNot(contains('static const Color $name')));
+        expect(src, isNot(contains('static const double $name')));
+      }
+    });
+  });
+
   group('every map draws the boundary through the one token', () {
     // The four files that render the perimeter. A fifth would have to be
     // added here deliberately, which is the point.
