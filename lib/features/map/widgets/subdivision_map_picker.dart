@@ -2,7 +2,6 @@ import 'dart:async';
 // `Point` only. `dart:math` also exports `max`/`min`/`Rectangle`, and this
 // file wants none of them — the camera's screen-space API speaks Point.
 import 'dart:math' show Point;
-import 'dart:ui';
 
 // Material does not re-export these: the pin's drag is driven by a raw
 // recognizer, not by GestureDetector's callbacks. See [_pinDragGestures].
@@ -15,7 +14,6 @@ import 'package:flutter_map/flutter_map.dart';
 // reading as flutter_map or Mapbox types at a glance.
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:latlong2/latlong.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
@@ -40,18 +38,14 @@ class SubdivisionMapPicker extends StatefulWidget {
     required this.selected,
     required this.onChanged,
     this.height = 260,
-    this.showHint = true,
     this.radarColor = AppColors.primary,
-    this.radarLabel = 'Medium',
     this.liveCentre,
   });
 
   final LatLng selected;
   final PinChanged onChanged;
   final double height;
-  final bool showHint;
   final Color radarColor;
-  final String radarLabel;
 
   /// Where the pin is RIGHT NOW, written on every frame of a finger-driven
   /// drag, for a read-out that follows the pin without the form rebuilding
@@ -472,80 +466,27 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
               ],
             ),
 
-            // The hint, clear of the control stack on the right edge.
-            if (widget.showHint)
-              Positioned(
-                left: AppSpacing.sm,
-                right: _controlInset + MapControlButton.size + AppSpacing.sm,
-                top: AppSpacing.sm,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                          child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.backgroundSecondary
-                              .withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border:
-                              Border.all(color: AppColors.glassBorderLight),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(PhosphorIconsFill.handTap,
-                                color: widget.radarColor, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Tap or drag the pin to the exact spot',
-                                style: sfPro(
-                                  fontSize: AppFontSize.caption,
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: widget.radarColor
-                                    .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(AppRadius.pill),
-                                border: Border.all(
-                                  color: widget.radarColor
-                                      .withValues(alpha: 0.30),
-                                ),
-                              ),
-                              child: Text(
-                                widget.radarLabel,
-                                style: sfPro(
-                                  fontSize: AppFontSize.micro,
-                                  fontWeight: FontWeight.w700,
-                                  color: widget.radarColor,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            // ── THE HINT IS GONE (2026-12-14, by request) ──────────────
+            //
+            // A permanent frosted bar across the top of the map read "Tap or
+            // drag the pin to the exact spot", with the severity label pinned
+            // to its right end. Three things wrong with it, all of which the
+            // native picker had already concluded for itself when it dropped
+            // its own copy in October:
+            //
+            //  • A pin over a live map already says what to do. The
+            //    instruction was telling the resident to do the thing they
+            //    were in the middle of doing.
+            //  • It sat on the imagery. This surface exists so somebody can
+            //    identify a spot by looking at it, and the bar covered the
+            //    top strip of what they were looking at — permanently, not
+            //    while anything was happening.
+            //  • The severity it carried was already on screen, on the
+            //    category control the resident had just used to set it.
+            //
+            // Nothing replaces it. What is left in this corner appears only
+            // when there is something to say: the out-of-boundary notice and
+            // the no-fix notice, both at the bottom edge, both transient.
 
             // ── THE CONTROL STACK ───────────────────────────────────────────
             //

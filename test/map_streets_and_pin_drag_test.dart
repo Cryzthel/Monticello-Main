@@ -43,26 +43,52 @@ _HostState _hostOf(WidgetTester tester) =>
     tester.state<_HostState>(find.byType(_Host));
 
 void main() {
-  group('the streets basemap', () {
-    // ── THE BUG THIS GUARDS ──────────────────────────────────────────────
-    // The street fallback pointed at CARTO's basemap CDN, which now answers
-    // every tile with HTTP 200 and a 2KB PNG reading "API KEY REQUIRED".
-    // Nothing threw, nothing logged: the map simply drew the words. Satellite
-    // comes from ArcGIS and was unaffected, which is why the report was
-    // "satellite works, streets says API key required".
-    test('does not come from a CDN that needs a key', () {
-      // These tests run without --dart-define, so the fallback is what
-      // `tileUrl` resolves to here.
-      expect(MapConstants.hasMapboxToken, isFalse,
-          reason: 'the test build must not carry a token, or this group is '
-              'checking the Mapbox path instead of the fallback');
-      expect(MapConstants.tileUrl, isNot(contains('cartocdn')));
-      expect(MapConstants.tileUrl, contains('tile.openstreetmap.org'));
+  group('the basemaps', () {
+    // ── EVERY BASEMAP IS MAPBOX (2026-12-14, by request) ──────────────────
+    //
+    // This group used to assert the opposite: that `tileUrl` pointed at
+    // OpenStreetMap's own tile server and `satelliteTileUrl` at Esri. Those
+    // were the keyless fallbacks a token-less build fell back to, and they
+    // are gone — the app renders Mapbox's styles and nothing else.
+    //
+    // The history is worth keeping, because it is why the fallbacks went.
+    // The street source was originally CARTO, which put its basemap CDN
+    // behind a key and began answering every tile with HTTP 200 and a 2KB PNG
+    // reading "API KEY REQUIRED". Nothing threw and nothing logged: the map
+    // drew the words. Satellite came from ArcGIS and was unaffected, so the
+    // report was "satellite works, streets says API key required" — a
+    // description with no mention of the actual fault. Moving to OSM fixed
+    // that instance and kept the shape of the problem: a build missing one
+    // flag silently renders different cartography.
+    test('are Mapbox, with no third-party tile source left', () {
+      for (final url in [MapConstants.tileUrl, MapConstants.satelliteTileUrl]) {
+        expect(url, startsWith('https://api.mapbox.com/'));
+        expect(url, isNot(contains('cartocdn')));
+        expect(url, isNot(contains('openstreetmap.org')));
+        expect(url, isNot(contains('arcgisonline.com')));
+      }
     });
 
-    test('and neither does satellite', () {
-      expect(MapConstants.satelliteTileUrl, isNot(contains('cartocdn')));
-      expect(MapConstants.satelliteTileUrl, contains('arcgisonline.com'));
+    test('and they do not change with the token', () {
+      // The selection is no longer conditional, so a token-less test build
+      // resolves the same URLs a release build does — only the token query
+      // value differs. That is the point: one code path, one basemap vendor.
+      expect(MapConstants.hasMapboxToken, isFalse,
+          reason: 'the test build carries no token; the URLs below must '
+              'still be the Mapbox ones');
+      expect(MapConstants.tileUrl, contains(MapConstants.styleStreet));
+      expect(MapConstants.satelliteTileUrl,
+          contains(MapConstants.styleSatellite));
+    });
+
+    test('and the credit names Mapbox on both layers', () {
+      // Mapbox's street cartography is derived from OSM data and their terms
+      // require that credit — attribution for the DATA, not a sign the app is
+      // fetching OSM's tiles.
+      for (final satellite in [true, false]) {
+        expect(MapConstants.activeAttribution(satellite: satellite),
+            '© Mapbox © OpenStreetMap');
+      }
     });
 
     test('asks Mapbox for the tile size the layer draws', () {

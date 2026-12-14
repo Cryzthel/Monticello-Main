@@ -795,41 +795,40 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
 
   @override
   Widget build(BuildContext context) {
-    // ── WHEN THE NATIVE MAP CANNOT DRAW, DRAW THE OTHER ONE ───────────────
+    // ── TWO REASONS THE NATIVE MAP CANNOT DRAW, AND THEY ARE NOT ALIKE ──
     //
-    // Two conditions, one remedy.
+    // WEB is a platform limit. `mapbox_maps_flutter` has no web
+    // implementation — its MapWidget is a native platform view that cannot be
+    // created in a browser — and there is a real map to show instead: the
+    // raster picker, drawing the SAME Mapbox styles server-side. Its pin is
+    // dragged rather than camera-tracked, which is a different interaction
+    // model, and that is now a WEB-ONLY divergence rather than something a
+    // resident on a phone could ever meet.
     //
-    // WEB: `mapbox_maps_flutter` has no web implementation — its MapWidget is
-    // a native platform view that cannot be created in a browser, so under
-    // `flutter run -d chrome` this is a dead grey rectangle.
-    //
-    // NO TOKEN: the native SDK is handed its token once, at boot, from
-    // `MapConstants.mapboxAccessToken` — a `String.fromEnvironment`. Build or
-    // run without `--dart-define-from-file=dart_defines.json` and that is the
-    // EMPTY STRING, so `MapboxOptions.setAccessToken('')` succeeds, the map
-    // widget is created, and it renders nothing at all: no tiles, no error,
-    // no clue. The comment on `hasMapboxToken` promises a fallback to free
-    // basemaps, and that promise was only ever kept for the raster maps —
-    // this one had no fallback and simply went blank. It is the most likely
-    // reason for "the map does not appear", because it needs no bad state on
-    // the device, only a build command missing one flag.
-    //
-    // Both cases drop to the raster picker, which draws the same Mapbox
-    // styles server-side when a token exists and free OpenStreetMap tiles
-    // when it does not — so this surface always shows a map a resident can
-    // place a pin on. Snapping, the boundary and the warning banner are the
-    // raster picker's own, built on the same SubdivisionBoundary.
-    if (kIsWeb || !MapConstants.hasMapboxToken) {
+    // NO TOKEN is a build mistake, and is reported as one — see
+    // [MapTokenNotice] for why a substitute basemap was the wrong answer. It
+    // matters more here than on the dashboard: with the keyless tile sources
+    // gone, the raster picker's own tiles are Mapbox's, so a token-less build
+    // sent down that path would draw a picker with no imagery at all and a
+    // pin floating over nothing — while still letting a report be filed
+    // against whatever coordinate was underneath it.
+    if (!kIsWeb && !MapConstants.hasMapboxToken) {
+      return MapTokenNotice(height: widget.height, boxed: false);
+    }
+
+    if (kIsWeb) {
       return SubdivisionMapPicker(
         selected: widget.selected,
         onChanged: widget.onChanged,
         height: widget.height,
-        showHint: widget.showHint,
+        // `showHint` stops here: the raster picker's permanent instruction
+        // bar is gone (see its own note), so there is no hint for the flag to
+        // gate. This picker's own `showHint` still gates ITS overlay, which
+        // is a transient out-of-estate status rather than an instruction.
         radarColor: widget.radarColor,
-        // The read-out below the map follows the pin on the fallback too.
-        // It did not before: `liveCentre` stopped at this boundary, so a
-        // token-less build — which is every build that shows this branch —
-        // had a coordinate line that only updated once the pin was let go.
+        // The read-out below the map follows the pin on the web picker too.
+        // It did not before: `liveCentre` stopped at this boundary, so the
+        // coordinate line only updated once the pin was let go.
         liveCentre: widget.liveCentre,
       );
     }
@@ -853,6 +852,27 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
               child: MapWidget(
                 key: const ValueKey('incident-map-picker'),
                 styleUri: _styleUri,
+                // ── THE STICKY-PAN FIX ──────────────────────────────────────
+                //
+                // The dashboard card has rendered into a texture since it was
+                // written; this one never did, and it is the map with the
+                // clip around it.
+                //
+                // BoundedMapWidget wrote the reason down: wrapping a native
+                // platform view in a ClipRRect forces Android onto the
+                // hybrid-composition path, where every frame of the map
+                // round-trips through an extra copy before the system can
+                // composite it. That is precisely the "pan sticks, pinch-zoom
+                // is sluggish" symptom — the gestures were always configured
+                // correctly, they were just being rendered through a detour.
+                // The card avoids it by dropping its clip at radius 0; this
+                // picker cannot, because its rounded corner is real.
+                //
+                // Rendering into a TextureView instead means the Mapbox
+                // renderer draws straight into something Flutter can clip and
+                // composite on the GPU, so the corner costs nothing per frame
+                // and Flutter repaints nothing while the map moves.
+                textureView: true,
                 // The ONE stable instance — see [_initialViewport].
                 viewport: _initialViewport,
                 // The first frame's camera, set natively at creation — the

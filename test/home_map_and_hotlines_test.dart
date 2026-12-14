@@ -8,6 +8,7 @@ import 'package:monticello_villas_app/core/widgets/map_controls.dart';
 import 'package:monticello_villas_app/features/contact/widgets/hoa_contact_sheet.dart';
 import 'package:monticello_villas_app/features/home/widgets/homepage_mapbox_card.dart';
 import 'package:monticello_villas_app/features/map/widgets/geofenced_map_card.dart';
+import 'package:monticello_villas_app/features/map/widgets/incident_map_picker.dart';
 import 'package:monticello_villas_app/features/map/widgets/map_pin.dart';
 import 'package:monticello_villas_app/features/map/widgets/subdivision_map_picker.dart';
 
@@ -43,47 +44,28 @@ class _PickerHostState extends State<_PickerHost> {
 }
 
 void main() {
-  group('the home map without a Mapbox token', () {
-    // ── THE BUG THIS GUARDS ────────────────────────────────────────────────
+  group('a build with no Mapbox token', () {
+    // ── WHAT THIS NOW GUARDS, AND WHAT IT USED TO ─────────────────────────
+    //
     // The native MapWidget is handed its token once at boot from a
     // `String.fromEnvironment`. Built without `--dart-define-from-file`, that
     // is the empty string: `setAccessToken('')` succeeds, the platform view is
     // created, the style is requested, and NOTHING comes back — no tiles, no
-    // exception, no log line. The resident sees the slate backdrop
-    // BoundedMapWidget paints behind a map that has not drawn, which is
-    // indistinguishable from a broken map.
+    // exception, no log line.
     //
-    // The incident picker has fallen back to the raster map for this case
-    // since October. The dashboard card did not, which is how "the home map is
-    // blank" and "the report map works" were both true on one phone.
-    test('is the state a token-less build is actually in', () {
+    // The first fix for that was a fallback to a keyless raster basemap, and
+    // this group asserted it. The fallback is gone (2026-12-14, by request):
+    // it meant a missing flag produced a working-looking app with different
+    // cartography, so the fault was reported as "the map is OpenStreetMap
+    // now" and the actual cause appeared nowhere in the description. Both
+    // surfaces now say what is missing instead.
+    test('is the state these tests run in', () {
       expect(MapConstants.hasMapboxToken, isFalse,
           reason: 'these tests run without --dart-define, so this group is '
-              'exercising the fallback path a token-less build takes');
+              'exercising the path a token-less build takes');
     });
 
-    testWidgets('draws the raster card instead of a dead rectangle',
-        (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: HomepageMapboxCard(height: 240),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byType(GeofencedMapCard), findsOneWidget,
-          reason: 'a token-less build must fall through to the raster map');
-      // And it is a REAL map, not a placeholder: tiles, the perimeter, and the
-      // two controls every map in the app carries.
-      expect(find.byType(FlutterMap), findsOneWidget);
-      expect(find.byType(TileLayer), findsOneWidget);
-      expect(find.byType(MapControlButton), findsNWidgets(2));
-      expect(find.text('Map unavailable'), findsNothing);
-    });
-
-    testWidgets('and still shows the "find me" control', (tester) async {
+    testWidgets('names the missing flag on the dashboard', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(body: HomepageMapboxCard(height: 240)),
@@ -91,8 +73,37 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.bySemanticsLabel('Recenter to my location'), findsOneWidget);
-      expect(find.bySemanticsLabel('Switch to Satellite'), findsOneWidget);
+      expect(find.text('Mapbox token missing'), findsOneWidget);
+      expect(find.textContaining('--dart-define-from-file'), findsOneWidget,
+          reason: 'the message has to name the flag — closing the distance '
+              'between the symptom and the cause is the whole job');
+
+      // And it does NOT quietly draw some other map in its place.
+      expect(find.byType(GeofencedMapCard), findsNothing);
+      expect(find.byType(FlutterMap), findsNothing);
+    });
+
+    testWidgets('and on the report screen', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: IncidentMapPicker(
+              selected: MapConstants.subdivisionCenter,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // This one matters more: with the keyless sources gone, the raster
+      // picker's tiles are Mapbox's too, so sending a token-less build down
+      // that path would draw a pin over blank imagery — and still let a
+      // report be filed against whatever was under it.
+      expect(find.byType(MapTokenNotice), findsOneWidget);
+      expect(find.byType(SubdivisionMapPicker), findsNothing);
+      expect(find.byType(MapPin), findsNothing,
+          reason: 'no pin may be offered over imagery that cannot load');
     });
   });
 

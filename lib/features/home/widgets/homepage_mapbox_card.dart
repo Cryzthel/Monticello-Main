@@ -256,11 +256,13 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     unawaited(_refreshMarker());
   }
 
-  /// Whether this card draws through the native Mapbox SDK, or falls through
-  /// to the raster card. Read in both [initState] and [build], which is the
-  /// reason it is a getter rather than the condition written out twice: the
-  /// two must never disagree, or the card runs a location flow for a map it
-  /// is not drawing. See [build] for what each condition means.
+  /// Whether this card draws through the native Mapbox SDK.
+  ///
+  /// Read in both [initState] and [build], which is the reason it is a getter
+  /// rather than the condition written out twice: the two must never
+  /// disagree, or the card runs a location flow for a map it is not drawing —
+  /// two OS permission prompts on one screen, the second looking like the
+  /// first one failing. See [build] for what each condition means.
   bool get _usesNativeMap => !kIsWeb && MapConstants.hasMapboxToken;
 
   static Point _toPoint(ll.LatLng p) =>
@@ -1025,33 +1027,39 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
 
   @override
   Widget build(BuildContext context) {
-    // ── WHEN THE NATIVE MAP CANNOT DRAW, DRAW THE OTHER ONE ─────────────────
+    // ── TWO REASONS THE NATIVE MAP CANNOT DRAW, AND THEY ARE NOT ALIKE ──────
     //
-    // Two conditions, one remedy — the same pair the incident picker has
-    // handled since October, and the same remedy. This card did not, which is
-    // why "the home map is blank" and "the report map works" were true at the
-    // same time on the same phone.
+    // WEB is a platform limit. `mapbox_maps_flutter` ships Android and iOS
+    // implementations only; its MapWidget is a native platform view that
+    // cannot be created in a browser. Nothing is misconfigured, and there is a
+    // real map to show instead — the raster card, drawing the SAME Mapbox
+    // styles server-side through the Static Tiles API.
     //
-    // WEB: `mapbox_maps_flutter` ships Android and iOS implementations only.
-    // Its MapWidget is a native platform view that cannot be created in a
-    // browser, so under `flutter run -d chrome` this is a dead rectangle.
+    // NO TOKEN is a build mistake, and it is now treated as one. The native
+    // SDK is handed its token once, at boot, from
+    // `MapConstants.mapboxAccessToken` — a `String.fromEnvironment`. Run
+    // without `--dart-define-from-file=dart_defines.json` and that is the
+    // EMPTY STRING: `setAccessToken('')` succeeds, the widget is created, the
+    // style is requested, and nothing comes back. No tiles, no exception, no
+    // log line.
     //
-    // NO TOKEN: the native SDK is handed its token once, at boot, from
-    // `MapConstants.mapboxAccessToken` — a `String.fromEnvironment`. Build or
-    // run without `--dart-define-from-file=dart_defines.json` and that is the
-    // EMPTY STRING. `MapboxOptions.setAccessToken('')` succeeds, the widget is
-    // created, the style URI is requested, and nothing comes back: no tiles,
-    // no exception, no log line. All the resident sees is the slate backdrop
-    // [BoundedMapWidget] paints behind a map that has not drawn — a dark
-    // rectangle under the header, which is exactly what a broken map looks
-    // like. It needs no bad state on the device, only a build command missing
-    // one flag, which makes it the most likely cause by a distance.
-    //
-    // Both cases drop to the raster card, which draws the same Mapbox styles
-    // server-side when a token exists and free OpenStreetMap / Esri tiles when
-    // it does not — so the dashboard always shows a map.
-    if (!_usesNativeMap) {
-      final fallback = GeofencedMapCard(
+    // This used to fall through to the raster card on free OpenStreetMap and
+    // Esri tiles, so the dashboard always showed *a* map. That was the wrong
+    // kindness, twice over: the fault reads as "the map is OpenStreetMap now"
+    // or "the map is blank", and a flag missing from one command appears
+    // nowhere in either description. A token-less build now says exactly what
+    // is missing, where the map would be — the only message that shortens the
+    // distance between the symptom and the cause.
+    if (!kIsWeb && !MapConstants.hasMapboxToken) {
+      return MapTokenNotice(
+        height: widget.height,
+        margin: widget.margin,
+        boxed: widget.boxed,
+      );
+    }
+
+    if (kIsWeb) {
+      final raster = GeofencedMapCard(
         height: widget.height,
         showReadout: false,
         // The frame belongs to the wrapper below, not to the inner card:
@@ -1061,8 +1069,8 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
         // has no puck with a heading cone to say it with.
         compactStatusChip: true,
         // Clear of whatever floats over the map — on the dashboard, the
-        // header. Without this the fallback's controls are painted under the
-        // green bar, the identical bug the native path's overlayInset fixes.
+        // header. Without this the raster card's controls are painted under
+        // the green bar, the identical bug the native overlayInset fixes.
         overlayInset: widget.overlayInset,
       );
       return BoundedMapWidget(
@@ -1080,7 +1088,7 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
                 ),
               ]
             : null,
-        child: fallback,
+        child: raster,
       );
     }
 

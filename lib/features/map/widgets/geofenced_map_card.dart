@@ -516,17 +516,21 @@ class _GeofencedMapCardState extends State<GeofencedMapCard>
                     Positioned(
                       left: 0,
                       top: 12,
+                      // ── THE PREMISES CHIP IS GONE (2026-12-14, by request)
+                      //
+                      // A shield reading "Monticello Villas premises" sat
+                      // here permanently. It named the subdivision the
+                      // resident lives in, on the dashboard of that
+                      // subdivision's own app, over the imagery they were
+                      // trying to read — and the perimeter is drawn on the
+                      // map, which says the same thing without a label.
+                      //
+                      // The status chip keeps the corner. It is the one thing
+                      // here that changes, and the only one worth a chip.
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _glassChip(
-                            icon: PhosphorIconsFill.shieldCheck,
-                            label: 'Monticello Villas premises',
-                          ),
-                          if (widget.compactStatusChip) ...[
-                            const SizedBox(height: 8),
-                            _statusChip(),
-                          ],
+                          if (widget.compactStatusChip) _statusChip(),
                         ],
                       ),
                     ),
@@ -580,7 +584,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard>
             right: 10,
             bottom: 22 + widget.overlayInset.bottom,
             child: MapNoticeBar(
-              tint: _noFixOutside ? AppColors.info : AppColors.warning,
+              tint: _noFixOutside ? AppColors.primary : AppColors.warning,
               message: _noFixOutside
                   ? "You're outside Monticello Villas. The map stays on the "
                       'premises.'
@@ -591,40 +595,26 @@ class _GeofencedMapCardState extends State<GeofencedMapCard>
     );
   }
 
-  /// Frosted glass chip — sits directly over the map tiles, so a real
-  /// backdrop blur has a visible effect (unlike panels over the flat
-  /// gradient shell elsewhere).
-  Widget _glassChip({required IconData icon, required String label}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.backgroundSecondary.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: AppColors.glassBorderLight),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: AppColors.primary),
-              const SizedBox(width: 6),
-              Text(label,
-                  style: _t(
-                      size: AppFontSize.micro,
-                      weight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // `_glassChip` stood here — the builder behind the permanent
+  // "Monticello Villas premises" shield. Its one call site went with the
+  // label (see the overlay above); the status chip builds its own pill, and a
+  // second chip builder with no caller is the next label waiting to be added
+  // back without anyone asking for it.
 
   /// Color/icon/label for the current GPS status — shared by the full
   /// readout card and the compact floating chip so both stay in sync.
+  ///
+  /// ── ONE PALETTE, NOT FOUR (2026-12-14, by request) ──────────────────────
+  /// "Outside premises" was `AppColors.info` — blue. Between it, the green
+  /// "Inside premises", the amber notice bar and the oxblood-over-gold
+  /// perimeter, a map a resident glances at could carry four unrelated hues
+  /// at once, none of which meant anything they had to act on. Being outside
+  /// the perimeter is not a warning; it is simply where the phone is.
+  ///
+  /// Brand green, matching "Inside premises". The two states are told apart
+  /// by their glyph and their words — a tick in a circle against a map pin,
+  /// "Inside" against "Outside" — which is how they were distinguishable to
+  /// anyone who could not separate blue from green anyway.
   (Color, IconData, String) _statusVisuals() {
     switch (_status) {
       case _LiveLocationStatus.locating:
@@ -634,7 +624,7 @@ class _GeofencedMapCardState extends State<GeofencedMapCard>
         return (AppColors.success, PhosphorIconsFill.checkCircle,
             'Inside premises');
       case _LiveLocationStatus.outside:
-        return (AppColors.info, PhosphorIconsFill.mapPinSimple,
+        return (AppColors.primary, PhosphorIconsFill.mapPinSimple,
             'Outside premises');
       case _LiveLocationStatus.unavailable:
         return (

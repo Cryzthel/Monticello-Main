@@ -231,6 +231,96 @@ class MapNoticeBar extends StatelessWidget {
   }
 }
 
+/// What stands where a map would be when the build carries no Mapbox token.
+///
+/// ── WHY THIS IS A MESSAGE AND NOT A DIFFERENT MAP ─────────────────────────
+/// Because the fault is a build command, and only a build command can fix it.
+///
+/// Both map surfaces used to fall through to free OpenStreetMap and Esri
+/// tiles here, so the app always showed *a* map. That was the wrong kindness.
+/// A substitute basemap hides the cause: the app looks like it works and the
+/// cartography is merely wrong, so the report that comes back is "the map is
+/// OpenStreetMap now" or "satellite works but streets says API key required",
+/// and a flag missing from one command appears nowhere in either description.
+/// Worse, the substitute drew a plausible map on top of every other possible
+/// fault too — a dead network, a malformed style URI, an SDK that failed to
+/// initialise — so the screen could not tell them apart.
+///
+/// It names the flag. That is the whole point: the distance between "the map
+/// is broken" and `--dart-define-from-file=dart_defines.json` is the distance
+/// this widget exists to close.
+///
+/// A resident never sees it. `scripts/deploy-apk.sh` and `codemagic.yaml`
+/// both pass the token, so every build that reaches a phone has one; this is
+/// for whoever is running `flutter run` by hand.
+class MapTokenNotice extends StatelessWidget {
+  const MapTokenNotice({
+    super.key,
+    required this.height,
+    this.margin = EdgeInsets.zero,
+    this.boxed = true,
+  });
+
+  final double height;
+  final EdgeInsetsGeometry margin;
+
+  /// Whether to draw the card's frame. False when the map it replaces is a
+  /// full-bleed backdrop rather than a bordered card.
+  final bool boxed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: margin,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.backgroundSecondary,
+            borderRadius:
+                boxed ? BorderRadius.circular(AppRadius.xl) : BorderRadius.zero,
+            border:
+                boxed ? Border.all(color: AppColors.glassBorderLight) : null,
+          ),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(AppIcons.toSatellite,
+                      color: AppColors.textMuted, size: 28),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Mapbox token missing',
+                    textAlign: TextAlign.center,
+                    style: sfPro(
+                      fontSize: AppFontSize.callout,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Run with\n--dart-define-from-file=dart_defines.json',
+                    textAlign: TextAlign.center,
+                    style: sfPro(
+                      fontSize: AppFontSize.caption,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The map action glyphs, forwarded from [AppIcons].
 ///
 /// Kept as a named surface because the map call sites read better for it
