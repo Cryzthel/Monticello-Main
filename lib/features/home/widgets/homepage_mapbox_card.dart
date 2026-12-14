@@ -15,6 +15,7 @@ import 'package:monticello_villas_app/core/config/map_constants.dart';
 import 'package:monticello_villas_app/core/location/device_heading.dart';
 import 'package:monticello_villas_app/core/location/location_access.dart';
 import 'package:monticello_villas_app/core/location/location_status_chip.dart';
+import 'package:monticello_villas_app/core/location/position_fix.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/core/widgets/bounded_map_widget.dart';
 import 'package:monticello_villas_app/core/widgets/map_controls.dart';
@@ -206,7 +207,7 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     WidgetsBinding.instance.removeObserver(this);
     _serviceSub?.cancel();
     _positionSub?.cancel();
-    _noFixTimer?.cancel();
+    _statusTimer?.cancel();
     super.dispose();
   }
 
@@ -529,7 +530,7 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
       // over the top-left corner already says which and what to do about it,
       // so this is not silence — but the tap itself gets an answer too.
       if (!mounted || !(_access?.isGranted ?? false)) {
-        _flashNoFix();
+        _flashNoFix(PositionFixOutcome.unavailable);
         return;
       }
     }
@@ -564,11 +565,19 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     // it now would be the map overriding them.
     if (_viewport is! FollowPuckViewportState) return;
 
-    final fix = _fix ?? await _lastResortFix();
-    if (!mounted || fix == null) {
-      if (mounted) _flashNoFix();
-      return;
+    // The live stream's fix if it has produced one; otherwise the staged
+    // lookup. A stream fix is already known good, so it skips the stages.
+    var fix = _fix;
+    if (fix == null) {
+      final found = await _lastResortFix();
+      if (!mounted) return;
+      if (!found.isFound) {
+        _flashNoFix(found.outcome);
+        return;
+      }
+      fix = found.position;
     }
+    if (!mounted || fix == null) return;
     try {
       final state = await map.getCameraState();
       final metres = geo.Geolocator.distanceBetween(
@@ -578,7 +587,10 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
         fix.longitude,
       );
       // Already there — follow-puck did its job.
-      if (metres < 60) return;
+      if (metres < 60) {
+        _flashStatus('Centred on you');
+        return;
+      }
       await map.easeTo(
         CameraOptions(
           center: Point(coordinates: Position(fix.longitude, fix.latitude)),
@@ -593,36 +605,68 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
         ),
         MapAnimationOptions(duration: _reduceMotion ? 0 : 420),
       );
+      if (mounted) _flashStatus('Centred on you');
     } catch (_) {
       // The platform view went away mid-call; nothing to correct.
     }
   }
 
   /// One direct read, for the case where the position stream has not produced
-  /// anything yet. Cached first — it is instant and good enough to frame on.
-  Future<geo.Position?> _lastResortFix() async {
-    try {
-      final cached = await geo.Geolocator.getLastKnownPosition();
-      if (cached != null) return cached;
-      return await geo.Geolocator.getCurrentPosition(
-        desiredAccuracy: geo.LocationAccuracy.high,
-      ).timeout(const Duration(seconds: 8));
-    } catch (_) {
-      return null;
-    }
+  /// anything yet. Staged cached → network → GPS; see [PositionFixFinder] for
+  /// why a single high-accuracy read with a short timeout was reporting
+  /// failure to residents whose location was working perfectly well.
+  final PositionFixFinder _finder = const PositionFixFinder();
+
+  Future<PositionFix> _lastResortFix() => _finder.find();
+
+  /// The transient status label, top-left, where "Show my location" used to
+  /// sit. Green by default; red only when the phone genuinely cannot help.
+  /// Never amber — a map correcting itself is not a warning.
+  String? _statusMessage;
+  Color _statusTint = AppColors.accentPrimary;
+  bool _statusVisible = false;
+  Timer? _statusTimer;
+
+  /// How long the label stays at full opacity before it begins to fade.
+  static const Duration _statusHold = Duration(milliseconds: 2200);
+
+  /// The fade itself. Long enough to read as a fade rather than a cut, short
+  /// enough that it is gone before the eye goes looking for it again.
+  static const Duration _statusFade = Duration(milliseconds: 450);
+
+  void _flashStatus(String message, {Color tint = AppColors.accentPrimary}) {
+    if (!mounted) return;
+    setState(() {
+      _statusMessage = message;
+      _statusTint = tint;
+      _statusVisible = true;
+    });
+    _statusTimer?.cancel();
+    _statusTimer = Timer(_statusHold, () {
+      if (!mounted) return;
+      // Opacity to zero FIRST, and the widget is dropped only once the fade
+      // has run. Clearing the message here instead would remove the child
+      // mid-animation, which is the abrupt disappearance this replaces.
+      setState(() => _statusVisible = false);
+      _statusTimer = Timer(_statusFade, () {
+        if (mounted) setState(() => _statusMessage = null);
+      });
+    });
   }
 
-  /// Raises the "couldn't find you" bar over the map.
-  bool _showNoFix = false;
-  Timer? _noFixTimer;
-
-  void _flashNoFix() {
-    if (!mounted) return;
-    setState(() => _showNoFix = true);
-    _noFixTimer?.cancel();
-    _noFixTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _showNoFix = false);
-    });
+  /// What to say when no coordinate arrived, which is not always bad news.
+  void _flashNoFix(PositionFixOutcome outcome) {
+    switch (outcome) {
+      case PositionFixOutcome.searching:
+        _flashStatus('Still finding you — stay put a moment.');
+      case PositionFixOutcome.unavailable:
+        _flashStatus(
+          'Location is off for Monticello Villas.',
+          tint: AppColors.danger,
+        );
+      case PositionFixOutcome.found:
+        break;
+    }
   }
 
   /// Mapbox's follow-puck camera: centred on the SAME position the pin is
@@ -1155,7 +1199,13 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
           // missing, and only once the first check has answered. The one
           // standing indicator of a state the resident has to act on; tapping
           // it opens the sheet that says how.
-          if (_access != null && _access != LocationAccess.granted)
+          //
+          // Stood down while the status label is up: both live in this
+          // corner, and the label is the same news said louder and briefly.
+          // Two overlapping pills saying the same thing is worse than either.
+          if (_access != null &&
+              _access != LocationAccess.granted &&
+              _statusMessage == null)
             Align(
               alignment: Alignment.topLeft,
               child: LocationStatusChip(
@@ -1208,25 +1258,37 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
             ),
           ),
 
-          // Nothing occupies the bottom edge. That is deliberate: it is where
-          // the announcements sheet sits, and the part of the map a thumb rests
-          // on while panning the strip that stays visible.
+          // The transient status label, in the TOP-LEFT corner the chip
+          // occupies — the spot "Show my location" used to hold (2026-12-14,
+          // by request). It stood across the top under the control stack and
+          // in amber; both are gone. Amber because the map correcting itself
+          // is not a warning, and the full width because a bar spanning the
+          // card is a banner, which is more weight than a one-line answer to
+          // one tap deserves.
           //
-          // Except for this, which is transient and is the answer to a tap the
-          // resident just made. It sits directly under the control stack that
-          // raised it, in the top-right quadrant's shadow — not at the bottom,
-          // where the sheet would swallow it.
-          if (_showNoFix)
-            const Positioned(
-              top: MapControlButton.size * 2 +
-                  MapControlCluster.gap +
-                  AppSpacing.md,
-              left: AppSpacing.sm,
-              right: AppSpacing.sm,
-              child: MapNoticeBar(
-                tint: AppColors.warning,
-                message: "Couldn't get your location. Check that location is "
-                    'on for Monticello Villas.',
+          // Right-constrained so a long message wraps inside the card instead
+          // of running under the control cluster.
+          if (_statusMessage != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: MapControlButton.size + AppSpacing.md,
+              child: IgnorePointer(
+                // Fades itself out and is only then removed; see
+                // [_flashStatus]. Pointer-transparent throughout, so a label
+                // mid-fade never swallows a tap meant for the map under it.
+                child: AnimatedOpacity(
+                  opacity: _statusVisible ? 1 : 0,
+                  duration: _statusFade,
+                  curve: Curves.easeOut,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: MapNoticeBar(
+                      tint: _statusTint,
+                      message: _statusMessage!,
+                    ),
+                  ),
+                ),
               ),
             ),
         ],

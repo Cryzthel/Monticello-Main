@@ -16,6 +16,7 @@ import 'package:geolocator/geolocator.dart' as geo;
 import 'package:latlong2/latlong.dart';
 
 import 'package:monticello_villas_app/core/config/map_constants.dart';
+import 'package:monticello_villas_app/core/location/position_fix.dart';
 import 'package:monticello_villas_app/core/theme/app_theme.dart';
 import 'package:monticello_villas_app/core/widgets/map_controls.dart';
 import 'package:monticello_villas_app/features/map/widgets/map_pin.dart';
@@ -258,7 +259,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
   Future<void> _recenterOnMe() async {
     try {
       if (!await geo.Geolocator.isLocationServiceEnabled()) {
-        if (mounted) _showNoFix();
+        if (mounted) _showNoFix(PositionFixOutcome.unavailable);
         return;
       }
       var perm = await geo.Geolocator.checkPermission();
@@ -268,14 +269,21 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
       }
       if (perm == geo.LocationPermission.denied ||
           perm == geo.LocationPermission.deniedForever) {
-        if (mounted) _showNoFix();
+        if (mounted) _showNoFix(PositionFixOutcome.unavailable);
         return;
       }
 
-      final pos = await geo.Geolocator.getCurrentPosition(
-        desiredAccuracy: geo.LocationAccuracy.high,
-      ).timeout(const Duration(seconds: 5));
+      // Staged cached -> network -> GPS; see [PositionFixFinder]. One
+      // high-accuracy read with a five second timeout reported failure to
+      // residents whose location was working. Same defect as the Mapbox
+      // picker's and the home map's, fixed the same way.
+      final found = await const PositionFixFinder().find();
       if (!mounted) return;
+      if (!found.isFound) {
+        _showNoFix(found.outcome);
+        return;
+      }
+      final pos = found.position!;
       final here = LatLng(pos.latitude, pos.longitude);
 
       _controller.move(here, MapConstants.defaultZoom);
@@ -289,14 +297,23 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
       widget.liveCentre?.value = here;
       widget.onChanged(here);
     } catch (_) {
-      // Services off, permission refused, or nothing acquired indoors inside
-      // the timeout. Say so rather than letting the tap look ignored.
-      if (mounted) _showNoFix();
+      // Something other than the lookup failed; the lookup reports its own
+      // outcome above and never throws.
+      if (mounted) _showNoFix(PositionFixOutcome.searching);
     }
   }
 
-  void _showNoFix() {
-    setState(() => _showNoLocation = true);
+  /// Green while the phone is still looking, red when it cannot look at all.
+  /// Never amber: a map that has not found you yet is not a warning.
+  Color _noFixTint = AppColors.accentPrimary;
+
+  void _showNoFix(PositionFixOutcome outcome) {
+    setState(() {
+      _showNoLocation = true;
+      _noFixTint = outcome == PositionFixOutcome.unavailable
+          ? AppColors.danger
+          : AppColors.accentPrimary;
+    });
     _noFixTimer?.cancel();
     _noFixTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showNoLocation = false);
@@ -577,10 +594,11 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_showNoLocation)
-                      const MapNoticeBar(
-                        tint: AppColors.warning,
-                        message: "Couldn't get your location. Check that "
-                            'location is on.',
+                      MapNoticeBar(
+                        tint: _noFixTint,
+                        message: _noFixTint == AppColors.danger
+                            ? 'Location is off. Turn it on to use this.'
+                            : 'Still finding you — stay put a moment.',
                       ),
                     if (_showNoLocation && _showWarning)
                       const SizedBox(height: 6),
