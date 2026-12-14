@@ -119,11 +119,34 @@ expiry below means a reinstall every week.
 
 ### Build the IPA
 
-1. Codemagic → the app → **Start new build**.
-2. Workflow: **iOS unsigned IPA (for Sideloadly)**. Branch:
-   `web-portal-and-dispatch` (or whichever branch is being installed).
-3. **Start new build**, then wait. A cold build runs about 17 minutes, nearly all of it in the compile step.
-4. Green build → **Artifacts** → download `monticello-villas-<version>-unsigned.ipa`.
+Push a tag. The workflow triggers on `ios-*` and on nothing else, so no
+Codemagic sign-in is involved:
+
+```
+git tag ios-1.2.14
+git push origin ios-1.2.14
+```
+
+Match the tag to `version:` in `pubspec.yaml`. The artifact is named from
+pubspec, so tag and filename agree -- which is the only way to tell several
+IPAs in a Downloads folder apart.
+
+The build runs against the commit the tag points at, so commit first. Check
+the branch is the one you mean: `main` has lagged the mobile work before.
+
+A cold build takes about 17 minutes, nearly all of it compiling. Green build
+-> **Artifacts** -> download `monticello-villas-<version>-unsigned.ipa`.
+
+The UI route still works if a tag will not deliver: Codemagic -> the app ->
+**Start new build** -> workflow **iOS unsigned IPA (for Sideloadly)** ->
+branch `web-portal-and-dispatch`. Note that the browser pane inside Claude
+starts a fresh profile each session, so its Codemagic sign-in never survives;
+use an ordinary browser.
+
+Pushes do not build, deliberately. This branch carries mostly web-portal and
+Android work, each build costs 17 of 500 monthly minutes, and almost none of
+those binaries would be installed. A tag says someone means to put this one on
+a phone.
 
 If it fails, the step name says where:
 
