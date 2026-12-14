@@ -57,9 +57,26 @@ workflows:
       cocoapods: default
       groups:
         - monticello-ios
-    # No `triggering:` block on purpose: builds start from the "Start new build"
-    # button only. An iOS build is wanted when someone intends to install it,
-    # not on every push to a branch that is mostly web-portal and Android work.
+    triggering:
+      # Tags only, never pushes. An iOS build is wanted when someone intends to
+      # install the result, and this branch is mostly web-portal and Android
+      # work -- building every push would spend the month's free minutes on
+      # binaries nobody downloads.
+      #
+      # To build an IPA:
+      #
+      #   git tag ios-1.2.14
+      #   git push origin ios-1.2.14
+      #
+      # which needs no Codemagic sign-in. The build runs against the commit the
+      # tag points at, so tag after the code is committed, and match the tag to
+      # the pubspec version so the artifact's name and the tag agree.
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'ios-*'
+          include: true
+    cancel_previous_builds: true
     scripts:
       - name: Authenticate CocoaPods against the Mapbox SDK registry
         script: |
