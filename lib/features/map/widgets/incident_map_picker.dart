@@ -426,7 +426,6 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     if (inside) {
       widget.onChanged(here);
     } else {
-      _showOutOfBounds();
       await Future<void>.delayed(_reduceMotion ? Duration.zero : _outsideDwell);
       if (!mounted) return;
       await _returnInside(here);
@@ -769,8 +768,10 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     // before threw that intent away and made them drag the whole way again.
     if (!MapConstants.containsInSubdivision(centre)) {
       if (_returning) return;
-      if (committing) HapticFeedback.heavyImpact();
-      _showOutOfBounds();
+      // No banner, no badge, no haptic scolding. The pin comes straight back
+      // inside on its own, and telling someone off for a drag the map is
+      // already undoing just puts a red box over the imagery they are trying
+      // to read. The correction IS the feedback — they watch the pin move.
       unawaited(_returnInside(centre));
       return;
     }
@@ -787,19 +788,6 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
 
   /// Raises the out-of-coverage alert.
   ///
-  /// A banner inside the map rather than a SnackBar or dialog: a dialog demands
-  /// dismissal for something the map is already correcting, and a SnackBar
-  /// appears at the bottom of the SCREEN, detached from the map and possibly
-  /// behind the keyboard.
-  void _showOutOfBounds() {
-    if (!mounted) return;
-    setState(() => _showWarning = true);
-    _warningTimer?.cancel();
-    _warningTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _showWarning = false);
-    });
-  }
-
   /// Drops every annotation manager this widget made.
   ///
   /// A style load destroys the managers' underlying layers, so the Dart-side
@@ -1084,13 +1072,13 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                   child: ValueListenableBuilder<ll.LatLng?>(
                     valueListenable: _liveCentre,
                     builder: (context, live, _) {
-                      final outside = live != null &&
-                          !MapConstants.containsInSubdivision(live);
-                      // Status only. "Drag the map to place the pin" stood
-                      // here until 2026-10-19 and was removed by request: a
-                      // pin over a live map already says what to do, and the
-                      // instruction sat on the imagery being read.
-                      final label = outside ? 'Outside Monticello Villas' : null;
+                      // Nothing is labelled here any more (2026-12-15, by
+                      // request). "Drag the map to place the pin" went on
+                      // 2026-10-19, and "Outside Monticello Villas" now: the
+                      // pin never STAYS outside, so the badge only ever
+                      // flashed over the imagery during a correction that
+                      // was already fixing itself.
+                      const String? label = null;
 
                       return AnimatedSwitcher(
                         duration: const Duration(milliseconds: 220),
@@ -1111,9 +1099,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      outside
-                                          ? PhosphorIconsFill.gpsSlash
-                                          : PhosphorIconsFill.handGrabbing,
+                                      PhosphorIconsFill.handGrabbing,
                                       color: widget.radarColor,
                                       size: 13,
                                     ),
