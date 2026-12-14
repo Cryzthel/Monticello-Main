@@ -66,6 +66,47 @@ void main() {
     });
   });
 
+  group('the token reaches a development build', () {
+    // ── THE FOUR-ROUND BUG ──────────────────────────────────────
+    //
+    // The Mapbox token is build-time: String.fromEnvironment, baked in at
+    // compile time, reachable only through --dart-define-from-file.
+    // scripts/deploy-apk.sh and codemagic.yaml passed it. Nothing else did
+    // — not the README, which said plain `flutter run`, and not an IDE
+    // configuration, because there was none.
+    //
+    // So every build made at a desk had an empty token, setAccessToken('')
+    // succeeded silently, and the maps never drew. The app looked broken
+    // four separate times and was correct every time.
+    const flag = '--dart-define-from-file=dart_defines.json';
+
+    test('the README tells you to pass the flag', () {
+      final readme = File('README.md').readAsStringSync();
+      final run = RegExp(r'flutter run[^\n]*').firstMatch(readme)?.group(0);
+      expect(run, isNotNull, reason: 'the README must show how to run it');
+      expect(run, contains(flag),
+          reason: 'a bare `flutter run` in the README is the instruction '
+              'that produced a token-less build four times');
+    });
+
+    test('and every VS Code configuration passes it', () {
+      final raw = File('.vscode/launch.json').readAsStringSync();
+      // Strip // comments; launch.json is JSONC, which jsonDecode rejects.
+      final stripped =
+          raw.replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '');
+      final configs = (jsonDecode(stripped)
+          as Map<String, dynamic>)['configurations'] as List<dynamic>;
+      expect(configs, isNotEmpty);
+      for (final c in configs.cast<Map<String, dynamic>>()) {
+        final name = c['name'];
+        final args = (c['toolArgs'] as List<dynamic>).cast<String>();
+        expect(args, contains(flag),
+            reason: 'configuration $name would launch without the token, '
+                'which is the whole failure this file documents');
+      }
+    });
+  });
+
   group('the incident description is capped', () {
     // The submit path checked `isEmpty` and `length < 10` and no ceiling, and
     // the field is `maxLines: null`, so the only limit was Firestore's 1 MB

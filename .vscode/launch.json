@@ -1,0 +1,52 @@
+{
+  // ── WHY THIS FILE EXISTS ──────────────────────────────────────────────────
+  //
+  // The Mapbox token is a BUILD-TIME value. map_constants.dart reads it with
+  // String.fromEnvironment('MAPBOX_ACCESS_TOKEN'), which is baked in at
+  // compile time and cannot be set at runtime, from a .env file, or from
+  // AndroidManifest.xml. It reaches the binary only through
+  //
+  //     --dart-define-from-file=dart_defines.json
+  //
+  // Until this file existed, NOTHING in the ordinary development loop passed
+  // that flag. `flutter run`, F5, and the Run button all produced a build
+  // where the token was the empty string. `MapboxOptions.setAccessToken('')`
+  // then succeeds silently — no throw, no log — so the maps simply never
+  // drew, and the app looked broken rather than misconfigured. The only two
+  // things that ever passed the flag were scripts/deploy-apk.sh and
+  // codemagic.yaml, which is why every build that reached a phone worked
+  // while every build run from a desk did not.
+  //
+  // The token itself is NOT here and must never be. dart_defines.json is
+  // gitignored; copy dart_defines.example.json and fill it in. GitHub's push
+  // protection blocked this token once already.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "resident app (debug)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define-from-file=dart_defines.json"]
+    },
+    {
+      "name": "resident app (profile — for judging map smoothness)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "profile",
+      // Debug builds run the Dart VM unoptimized, so panning and pinch-zoom
+      // judder in ways a release build never does. Frame-rate impressions of
+      // the map are only worth acting on from profile or release.
+      "toolArgs": ["--dart-define-from-file=dart_defines.json"]
+    },
+    {
+      "name": "resident app (release)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "release",
+      "toolArgs": ["--dart-define-from-file=dart_defines.json"]
+    }
+  ]
+}
