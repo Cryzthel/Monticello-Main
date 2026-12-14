@@ -107,11 +107,16 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
     //
     // This returned without committing anything: the resident tapped, a
     // banner said "outside boundary", and the pin stayed where it was. The
-    // DRAG path below (onPositionChanged) has always clamped instead, so the
-    // same gesture meant two different things depending on whether the finger
-    // moved -- and the native picker settled this argument a while ago, in
-    // its own words: refusing "left the pin visibly outside the estate while
-    // the form quietly held the last valid coordinate".
+    // pin-DRAG path ([_onPinDragEnd]) snaps instead, so the same gesture meant
+    // two different things depending on whether the finger moved -- and the
+    // native picker settled this argument a while ago, in its own words:
+    // refusing "left the pin visibly outside the estate while the form quietly
+    // held the last valid coordinate".
+    //
+    // These two are now the ONLY geofence in this widget. The camera is free
+    // (see the note where `onPositionChanged` used to clamp it); what is
+    // fenced is the coordinate the report files, which is the thing that
+    // actually has to be inside the premises.
     //
     // Snapping to the NEAREST point inside keeps what the resident meant. A
     // tap just past the fence means "there, at the edge" -- the gate, the
@@ -351,21 +356,36 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                       InteractiveFlag.doubleTapZoom |
                       InteractiveFlag.flingAnimation,
                 ),
-                onPositionChanged: (position, _) {
-                  final center = position.center;
-                  if (center == null) return;
-                  if (MapConstants.containsInSubdivision(center)) return;
-                  final clamped = MapConstants.clampToSubdivision(center);
-                  // Say why the camera just moved. The drag path clamped
-                  // silently, so the map appeared to fight the finger for no
-                  // stated reason, while the tap path raised a banner and did
-                  // nothing. Both now do the same thing and say so.
-                  _flashOutOfBounds();
-                  _controller.move(
-                    clamped,
-                    position.zoom ?? MapConstants.defaultZoom,
-                  );
-                },
+                // ── NO CAMERA CAGE (2026-12-14) ────────────────────────────
+                //
+                // `onPositionChanged` clamped the camera CENTRE back inside
+                // the perimeter on every frame it strayed, and raised the
+                // out-of-bounds banner while doing it. That is the "the map
+                // won't move" report, and it was three separate faults in one
+                // callback:
+                //
+                //  • It fought the finger. A pan that reached the edge of the
+                //    village was yanked back mid-gesture, over and over, which
+                //    reads as stutter rather than as a limit — the resident
+                //    cannot see where the invisible wall is, only that the map
+                //    keeps snapping.
+                //  • It was re-entrant. `_controller.move` was called from
+                //    inside the controller's own position callback, which
+                //    fires again, which clamps again.
+                //  • It lied. `_flashOutOfBounds` says "pin moved to the
+                //    nearest point inside" — but nothing had touched the pin.
+                //    Only the camera moved, so the banner described an edit to
+                //    the report that had not happened.
+                //
+                // The CAMERA is now free, and the PIN is what is geofenced —
+                // on tap ([_handleTap]) and on drop ([_onPinDragEnd]), which
+                // is where the report's coordinate is actually decided. The
+                // native picker settled this for itself in October: "dropping
+                // them does NOT let anyone file against a neighbouring
+                // property. The real guard is the point-in-polygon check on
+                // commit." Orientation is most of the work of pinning, and a
+                // resident who cannot pull back to see which barangay road the
+                // village sits on cannot orient.
                 onTap: _handleTap,
               ),
               children: [
@@ -616,7 +636,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_showNoLocation)
-                      const _GlassNotice(
+                      const MapNoticeBar(
                         tint: AppColors.warning,
                         message: "Couldn't get your location. Check that "
                             'location is on.',
@@ -624,7 +644,7 @@ class _SubdivisionMapPickerState extends State<SubdivisionMapPicker> {
                     if (_showNoLocation && _showWarning)
                       const SizedBox(height: 6),
                     if (_showWarning)
-                      const _GlassNotice(
+                      const MapNoticeBar(
                         tint: AppColors.primary,
                         message: 'Outside boundary — pin moved to the nearest '
                             'point inside Monticello Villas',
@@ -661,55 +681,4 @@ class _PinDragSession extends Drag {
 
   @override
   void cancel() => onDone();
-}
-
-/// A frosted notice bar over the map.
-///
-/// One definition for the two this picker shows. They were two near-identical
-/// forty-line blocks inline in `build`, which is how they came to disagree on
-/// their background alpha for no reason anyone intended.
-class _GlassNotice extends StatelessWidget {
-  const _GlassNotice({required this.tint, required this.message});
-
-  /// Carries the whole meaning of the bar: the icon, the border and the text
-  /// all take it, so a warning and a boundary correction are distinguishable
-  /// without reading.
-  final Color tint;
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.backgroundSecondary.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: tint.withValues(alpha: 0.30)),
-          ),
-          child: Row(
-            children: [
-              Icon(PhosphorIconsFill.gpsSlash, color: tint, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  message,
-                  style: sfPro(
-                    fontSize: AppFontSize.micro,
-                    fontWeight: FontWeight.w600,
-                    color: tint,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

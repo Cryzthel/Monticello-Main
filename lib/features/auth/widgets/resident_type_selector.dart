@@ -207,7 +207,7 @@ class _ResidentTypeRowState extends State<_ResidentTypeRow> {
           color: selected
               ? AuthTokens.brand.withValues(alpha: _pressed ? 0.10 : 0.07)
               : _pressed
-                  ? const Color(0xFFF1F5F9)
+                  ? AuthTokens.pressedFill
                   : const Color(0x00000000),
           // ── THE ACTIVE EDGE ────────────────────────────────────────────
           // A 3pt brand rule down the leading side of the chosen row.

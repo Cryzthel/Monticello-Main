@@ -1461,6 +1461,17 @@ class _SettingsTabState extends State<_SettingsTab>
         ),
         const SizedBox(height: 24),
 
+        // ── EMERGENCY ABOVE THE ROSTER ──────────────────────────────────────
+        //
+        // The municipal lines come FIRST, for the reason the contact sheet
+        // puts them first: the HOA office is who you ask, and these are who
+        // you call. Same panel, same row grid, same icon column — only the
+        // glyph tone changes, which is what makes the block findable without
+        // reading it.
+        const _SectionLabel(label: 'EMERGENCY HOTLINES'),
+        const _EmergencyHotlinesCard(),
+        const SizedBox(height: 24),
+
         const _SectionLabel(label: 'HOA CONTACTS'),
         const _HoaContactsCard(),
         const SizedBox(height: 24),
@@ -1750,41 +1761,86 @@ final List<_HoaOfficer> _hoaOfficers = [
 /// Built on the same panel and the same row grid as every other group — the
 /// leading glyph is [SettingsIconTile] itself, so the directory's column of
 /// icons lines up with the column above and below it.
+/// Places the call. Shared by the HOA roster and the emergency hotlines,
+/// because a second copy of "open the dialler, and say so if there isn't one"
+/// is a second place for the two lists to start behaving differently.
+Future<void> _dialNumber(BuildContext context, String phone) async {
+  HapticFeedback.selectionClick();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final ok = await launchUrl(HoaContact.dialUri(phone),
+        mode: LaunchMode.externalApplication);
+    if (!ok) _dialToast(messenger, 'No phone app to call $phone');
+  } catch (_) {
+    // No dialler (a tablet, an emulator). The number is on screen to copy.
+    _dialToast(messenger, 'No phone app to call $phone');
+  }
+}
+
+void _copyNumber(BuildContext context, String phone) {
+  HapticFeedback.selectionClick();
+  Clipboard.setData(ClipboardData(text: phone));
+  _dialToast(ScaffoldMessenger.maybeOf(context), 'Copied $phone');
+}
+
+void _dialToast(ScaffoldMessengerState? messenger, String message) {
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message, style: _t(size: AppFontSize.footnote)),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.backgroundElevated,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+}
+
+/// The municipal emergency lines for Pavia — MDRRMO, the PNP station and the
+/// fire station — on the same panel and the same row grid as the HOA roster
+/// below it.
+///
+/// Tap to call, long-press to copy, exactly as the roster behaves: a resident
+/// should not have to learn two interactions for two lists of phone numbers.
+/// The numbers themselves live in [HoaContact.emergencyHotlines], beside the
+/// guards' numbers, so the contact sheet and this card cannot disagree.
+class _EmergencyHotlinesCard extends StatelessWidget {
+  const _EmergencyHotlinesCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = HoaContact.emergencyHotlines;
+    return AppCard(
+      showBorder: false,
+      shadows: AppShadows.sm,
+      cornerRadius: AppRadius.lg,
+      padding: EdgeInsets.zero,
+      clipContents: true,
+      child: Column(
+        children: [
+          for (var i = 0; i < lines.length; i++) ...[
+            if (i > 0) const SettingsRowDivider(),
+            _OfficerRow(
+              officer: _HoaOfficer(
+                  lines[i].name, lines[i].role, lines[i].number),
+              icon: lines[i].icon,
+              // The one tinted icon column in Settings. Emergency is the only
+              // group where "which row is this" has to land before the words
+              // are read.
+              tone: AppColors.danger,
+              onCall: () => _dialNumber(context, lines[i].number),
+              onCopy: () => _copyNumber(context, lines[i].number),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _HoaContactsCard extends StatelessWidget {
   const _HoaContactsCard();
-
-  Future<void> _call(BuildContext context, String phone) async {
-    HapticFeedback.selectionClick();
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      final ok = await launchUrl(HoaContact.dialUri(phone),
-          mode: LaunchMode.externalApplication);
-      if (!ok) _toast(messenger, 'No phone app to call $phone');
-    } catch (_) {
-      // No dialler (a tablet, an emulator). The number is on screen to copy.
-      _toast(messenger, 'No phone app to call $phone');
-    }
-  }
-
-  void _copy(BuildContext context, String phone) {
-    HapticFeedback.selectionClick();
-    Clipboard.setData(ClipboardData(text: phone));
-    _toast(ScaffoldMessenger.maybeOf(context), 'Copied $phone');
-  }
-
-  static void _toast(ScaffoldMessengerState? messenger, String message) {
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message, style: _t(size: AppFontSize.footnote)),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.backgroundElevated,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1800,8 +1856,8 @@ class _HoaContactsCard extends StatelessWidget {
             if (i > 0) const SettingsRowDivider(),
             _OfficerRow(
               officer: _hoaOfficers[i],
-              onCall: () => _call(context, _hoaOfficers[i].phone),
-              onCopy: () => _copy(context, _hoaOfficers[i].phone),
+              onCall: () => _dialNumber(context, _hoaOfficers[i].phone),
+              onCopy: () => _copyNumber(context, _hoaOfficers[i].phone),
             ),
           ],
         ],
@@ -1815,11 +1871,21 @@ class _OfficerRow extends StatelessWidget {
     required this.officer,
     required this.onCall,
     required this.onCopy,
+    this.icon,
+    this.tone,
   });
 
   final _HoaOfficer officer;
   final VoidCallback onCall;
   final VoidCallback onCopy;
+
+  /// Overrides the glyph the roster picks from the entry's role. The
+  /// emergency hotlines pass their own, because "police" and "fire" are the
+  /// distinction a resident is scanning for.
+  final IconData? icon;
+
+  /// Tints the glyph and its tile. Null keeps the neutral Settings column.
+  final Color? tone;
 
   @override
   Widget build(BuildContext context) {
@@ -1838,9 +1904,11 @@ class _OfficerRow extends StatelessWidget {
           child: Row(
             children: [
               SettingsIconTile(
-                icon: isOffice
-                    ? PhosphorIconsBold.buildingApartment
-                    : PhosphorIconsBold.shieldCheck,
+                icon: icon ??
+                    (isOffice
+                        ? PhosphorIconsBold.buildingApartment
+                        : PhosphorIconsBold.shieldCheck),
+                color: tone ?? SettingsIconTile.accent,
               ),
               const SizedBox(width: SettingsRow.gap),
               Expanded(
@@ -1861,9 +1929,11 @@ class _OfficerRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               // The row's action, said by its glyph: this calls. Black, like
-              // every other Settings icon (2026-10-30, by request).
-              const Icon(PhosphorIconsBold.phoneCall,
-                  size: 20, color: AppColors.textPrimary),
+              // every other Settings icon (2026-10-30, by request) — the
+              // emergency rows carry their tone across the whole row so the
+              // block reads as one thing.
+              Icon(PhosphorIconsBold.phoneCall,
+                  size: 20, color: tone ?? AppColors.textPrimary),
             ],
           ),
         ),

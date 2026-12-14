@@ -64,6 +64,15 @@ class AuthTokens {
   /// `hover:border-slate-300`, reused here for the pressed/hover affordance.
   static const Color borderHover = Color(0xFFCBD5E1);
 
+  /// `active:bg-slate-100` — the wash under a finger on a selectable panel.
+  ///
+  /// Named here because it had been written out as a `Color(0xFFF1F5F9)`
+  /// literal three times across two files — the phase/block/lot pickers and
+  /// the resident-type rows. All three mean the same thing, so one of them
+  /// drifting is a press that is a different grey on one panel than on the
+  /// one above it.
+  static const Color pressedFill = Color(0xFFF1F5F9);
+
   /// `border-gray-300` — the unchecked tick box's outline.
   ///
   /// Its own token rather than [border]: the field hairline is slate-200 at

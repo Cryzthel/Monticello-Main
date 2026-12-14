@@ -62,6 +62,10 @@ class AppIcons {
   static const IconData toStreets = PhosphorIconsBold.mapTrifold;
   static const IconData toSatellite = PhosphorIconsBold.globeHemisphereWest;
 
+  /// No fix, or location refused. The glyph on every map notice bar — Fill
+  /// weight, because it carries a state rather than naming an action.
+  static const IconData locationOff = PhosphorIconsFill.gpsSlash;
+
   // ── Settings rows ──
   /// Property details. A HOUSE, not the map pin this used to be: the row opens
   /// the resident's lot, block and phase — a dwelling — and a pin says

@@ -44,6 +44,46 @@ class HoaContact {
     (name: 'Jose Sollano', number: '0907 897 0640'),
     (name: 'Wheve Oro', number: '0938 155 0006'),
   ];
+  /// ── THE PUBLIC EMERGENCY LINES FOR PAVIA ────────────────────────────────
+  ///
+  /// The municipal numbers a resident needs when the HOA is not the right
+  /// call: a disaster-response desk, the police station and the fire station
+  /// that actually cover Brgy. Balabag. They are kept HERE, beside the HOA
+  /// roster, rather than in whichever screen first needed them, for the same
+  /// reason the guards' numbers are: a second copy of an emergency number is a
+  /// second number to get wrong, and this is the one file anyone looks in.
+  ///
+  /// `icon` travels with the number because these three are not
+  /// interchangeable — a resident scanning the list in an emergency is looking
+  /// for fire or police, not reading names. `tone` likewise: the group is
+  /// deliberately the one place in the app that is not green-on-black, because
+  /// "this is the emergency block" has to survive a glance.
+  ///
+  /// Written in the same local `09XX XXX XXXX` grouping as every other number
+  /// in this class; [dialUri] strips the spacing for the dialler.
+  static const List<
+      ({String name, String role, String number, IconData icon})>
+      emergencyHotlines = [
+    (
+      name: 'MDRRMO Pavia',
+      role: 'Disaster response',
+      number: '0946 221 5965',
+      icon: PhosphorIconsBold.siren,
+    ),
+    (
+      name: 'Pavia PNP Station',
+      role: 'Police',
+      number: '0998 598 6224',
+      icon: PhosphorIconsBold.policeCar,
+    ),
+    (
+      name: 'Pavia Fire Station',
+      role: 'Fire & rescue',
+      number: '0910 618 1660',
+      icon: PhosphorIconsBold.fireSimple,
+    ),
+  ];
+
   static const String officeEmail = 'hoa@monticellovillas.local';
   static const String facebookPage =
       'https://www.facebook.com/monticellovillas';
@@ -96,7 +136,38 @@ class _HoaContactSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Text('Contact HOA Office',
                 style: _t(size: AppFontSize.headline, weight: FontWeight.w700)),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
+
+            // ── EMERGENCY FIRST ─────────────────────────────────────────────
+            //
+            // Above the HOA roster, not below it. This sheet is opened in two
+            // very different moods — "who do I ask about the gate code" and
+            // "something is on fire" — and only one of them can afford to
+            // scroll. The HOA numbers are three rows further down, which costs
+            // the first mood nothing.
+            const _GroupLabel(label: 'EMERGENCY HOTLINES'),
+            for (var i = 0; i < HoaContact.emergencyHotlines.length; i++) ...[
+              if (i > 0) const _DividerLine(),
+              Builder(builder: (context) {
+                final line = HoaContact.emergencyHotlines[i];
+                return _ContactTile(
+                  icon: line.icon,
+                  // Red, and only here: the one group in the app that is not
+                  // green-on-black, so "emergency" survives a glance.
+                  iconTone: AppColors.danger,
+                  title: line.name,
+                  subtitle: '${line.role}  ·  ${line.number}',
+                  onTap: () => _showPhoneActions(
+                    context,
+                    title: line.name,
+                    number: line.number,
+                  ),
+                );
+              }),
+            ],
+            const SizedBox(height: 18),
+
+            const _GroupLabel(label: 'HOA'),
             _ContactTile(
               icon: PhosphorIconsBold.buildingApartment,
               title: HoaContact.officeName,
@@ -263,6 +334,7 @@ class _ContactTile extends StatelessWidget {
     required this.subtitle,
     this.onTap,
     this.trailing,
+    this.iconTone,
   });
 
   final IconData icon;
@@ -271,6 +343,11 @@ class _ContactTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
 
+  /// Tints the leading glyph and its tile. Null keeps the neutral Settings
+  /// treatment every other row uses; the emergency group is the one caller
+  /// that passes a colour, and it passes [AppColors.danger].
+  final Color? iconTone;
+
   @override
   Widget build(BuildContext context) {
     return ListTile(
@@ -278,12 +355,15 @@ class _ContactTile extends StatelessWidget {
       leading: Container(
         width: 32,
         height: 32,
-        // Neutral, like the Settings icons (2026-10-30, by request).
+        // Neutral, like the Settings icons (2026-10-30, by request) — unless
+        // the caller names a tone, which only the emergency group does.
         decoration: BoxDecoration(
-          color: AppColors.neutralFill,
+          color: iconTone == null
+              ? AppColors.neutralFill
+              : iconTone!.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(AppRadius.xs),
         ),
-        child: Icon(icon, size: 18, color: AppColors.textPrimary),
+        child: Icon(icon, size: 18, color: iconTone ?? AppColors.textPrimary),
       ),
       title: Text(title, style: _t(size: AppFontSize.body, weight: FontWeight.w600)),
       subtitle:
@@ -292,6 +372,34 @@ class _ContactTile extends StatelessWidget {
           const Icon(AppIcons.chevronRight,
               color: AppColors.textMuted, size: 20),
       onTap: onTap,
+    );
+  }
+}
+
+/// The eyebrow over a group of rows in this sheet.
+///
+/// Matches the Settings tab's `_SectionLabel` on every count — caps, w600,
+/// micro size, 0.6 tracking, muted ink — because the sheet and the tab render
+/// the same directory and a resident moving between them should not be able to
+/// tell they are two screens.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Text(
+        label,
+        style: sfPro(
+          fontSize: AppFontSize.micro,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textMuted,
+          letterSpacing: 0.6,
+        ),
+      ),
     );
   }
 }

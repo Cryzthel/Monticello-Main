@@ -189,7 +189,12 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     // the map; whatever the answer, the map picks it up when it is ready
     // ([_buildLayers] draws the puck from [_access], and the follow camera is
     // applied as soon as the platform view exists).
-    if (!kIsWeb) {
+    //
+    // Skipped entirely on the fallback path — see [build]. The raster card
+    // runs its own permission flow, and two flows asking the same OS for the
+    // same permission on one screen is two system prompts, back to back, with
+    // the second one appearing to be the first one failing.
+    if (_usesNativeMap) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_initLocation());
       });
@@ -201,6 +206,7 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     WidgetsBinding.instance.removeObserver(this);
     _serviceSub?.cancel();
     _positionSub?.cancel();
+    _noFixTimer?.cancel();
     super.dispose();
   }
 
@@ -249,6 +255,13 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
     // screen is now the wrong resolution. Repaint it.
     unawaited(_refreshMarker());
   }
+
+  /// Whether this card draws through the native Mapbox SDK, or falls through
+  /// to the raster card. Read in both [initState] and [build], which is the
+  /// reason it is a getter rather than the condition written out twice: the
+  /// two must never disagree, or the card runs a location flow for a map it
+  /// is not drawing. See [build] for what each condition means.
+  bool get _usesNativeMap => !kIsWeb && MapConstants.hasMapboxToken;
 
   static Point _toPoint(ll.LatLng p) =>
       Point(coordinates: Position(p.longitude, p.latitude));
@@ -505,13 +518,109 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
   /// change the state (system prompt, Settings, or the location switch). If
   /// that still leaves no access, that action WAS the answer to the tap.
   Future<void> _recenterOnMe() async {
-    if (_map == null) return;
+    final map = _map;
+    if (map == null) return;
     HapticFeedback.selectionClick();
     if (!(_access?.isGranted ?? false)) {
       await _resolveAccess();
-      if (!mounted || !(_access?.isGranted ?? false)) return;
+      // The resident refused, or the location switch is still off. The chip
+      // over the top-left corner already says which and what to do about it,
+      // so this is not silence — but the tap itself gets an answer too.
+      if (!mounted || !(_access?.isGranted ?? false)) {
+        _flashNoFix();
+        return;
+      }
     }
     _followResident(duration: 420);
+
+    // ── THE BUTTON THAT DID NOTHING ───────────────────────────────────────
+    //
+    // Follow-puck is the right camera when the puck exists: it tracks the
+    // same position the pin is drawn at, with no second location stream to
+    // disagree with. But it is a camera that waits for the PUCK's first fix,
+    // and the puck is Mapbox's location component — which is only enabled
+    // from [_renderMarker], and is left off whenever that failed (a
+    // rasterise that threw, a style mid-swap) or has not run yet.
+    //
+    // In that state the viewport was set, nothing moved, and the tap had no
+    // visible effect at all. So: give it a moment to land, and if the camera
+    // has not reached the resident, ease there using the fix this widget is
+    // already holding from geolocator. Same coordinate, no puck required.
+    unawaited(_ensureCameraReachedMe());
+  }
+
+  /// How long follow-puck gets to take the camera before the manual ease
+  /// stands in. Long enough for a fix that is already cached, short enough
+  /// that a dead puck does not read as a dead button.
+  static const Duration _followGrace = Duration(milliseconds: 1200);
+
+  Future<void> _ensureCameraReachedMe() async {
+    await Future<void>.delayed(_followGrace);
+    final map = _map;
+    if (!mounted || map == null) return;
+    // A gesture since the tap means the resident took the camera back; moving
+    // it now would be the map overriding them.
+    if (_viewport is! FollowPuckViewportState) return;
+
+    final fix = _fix ?? await _lastResortFix();
+    if (!mounted || fix == null) {
+      if (mounted) _flashNoFix();
+      return;
+    }
+    try {
+      final state = await map.getCameraState();
+      final metres = geo.Geolocator.distanceBetween(
+        state.center.coordinates.lat.toDouble(),
+        state.center.coordinates.lng.toDouble(),
+        fix.latitude,
+        fix.longitude,
+      );
+      // Already there — follow-puck did its job.
+      if (metres < 60) return;
+      await map.easeTo(
+        CameraOptions(
+          center: Point(coordinates: Position(fix.longitude, fix.latitude)),
+          zoom: MapConstants.defaultZoom,
+          bearing: 0,
+          padding: MbxEdgeInsets(
+            top: widget.cameraPadding.top,
+            left: widget.cameraPadding.left,
+            bottom: widget.cameraPadding.bottom,
+            right: widget.cameraPadding.right,
+          ),
+        ),
+        MapAnimationOptions(duration: _reduceMotion ? 0 : 420),
+      );
+    } catch (_) {
+      // The platform view went away mid-call; nothing to correct.
+    }
+  }
+
+  /// One direct read, for the case where the position stream has not produced
+  /// anything yet. Cached first — it is instant and good enough to frame on.
+  Future<geo.Position?> _lastResortFix() async {
+    try {
+      final cached = await geo.Geolocator.getLastKnownPosition();
+      if (cached != null) return cached;
+      return await geo.Geolocator.getCurrentPosition(
+        desiredAccuracy: geo.LocationAccuracy.high,
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Raises the "couldn't find you" bar over the map.
+  bool _showNoFix = false;
+  Timer? _noFixTimer;
+
+  void _flashNoFix() {
+    if (!mounted) return;
+    setState(() => _showNoFix = true);
+    _noFixTimer?.cancel();
+    _noFixTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _showNoFix = false);
+    });
   }
 
   /// Mapbox's follow-puck camera: centred on the SAME position the pin is
@@ -916,12 +1025,63 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
 
   @override
   Widget build(BuildContext context) {
-    // `mapbox_maps_flutter` ships Android and iOS implementations only — its
-    // MapWidget is a native platform view that cannot be created in a browser.
-    // Fall back to the raster-tile card, which renders the same Mapbox styles
-    // server-side, rather than showing a dead rectangle.
-    if (kIsWeb) {
-      return GeofencedMapCard(height: widget.height, showReadout: false);
+    // ── WHEN THE NATIVE MAP CANNOT DRAW, DRAW THE OTHER ONE ─────────────────
+    //
+    // Two conditions, one remedy — the same pair the incident picker has
+    // handled since October, and the same remedy. This card did not, which is
+    // why "the home map is blank" and "the report map works" were true at the
+    // same time on the same phone.
+    //
+    // WEB: `mapbox_maps_flutter` ships Android and iOS implementations only.
+    // Its MapWidget is a native platform view that cannot be created in a
+    // browser, so under `flutter run -d chrome` this is a dead rectangle.
+    //
+    // NO TOKEN: the native SDK is handed its token once, at boot, from
+    // `MapConstants.mapboxAccessToken` — a `String.fromEnvironment`. Build or
+    // run without `--dart-define-from-file=dart_defines.json` and that is the
+    // EMPTY STRING. `MapboxOptions.setAccessToken('')` succeeds, the widget is
+    // created, the style URI is requested, and nothing comes back: no tiles,
+    // no exception, no log line. All the resident sees is the slate backdrop
+    // [BoundedMapWidget] paints behind a map that has not drawn — a dark
+    // rectangle under the header, which is exactly what a broken map looks
+    // like. It needs no bad state on the device, only a build command missing
+    // one flag, which makes it the most likely cause by a distance.
+    //
+    // Both cases drop to the raster card, which draws the same Mapbox styles
+    // server-side when a token exists and free OpenStreetMap / Esri tiles when
+    // it does not — so the dashboard always shows a map.
+    if (!_usesNativeMap) {
+      final fallback = GeofencedMapCard(
+        height: widget.height,
+        showReadout: false,
+        // The frame belongs to the wrapper below, not to the inner card:
+        // doubling it would draw a rounded clip inside a rounded clip.
+        rounded: false,
+        // The resident's own position, said in words, because the raster card
+        // has no puck with a heading cone to say it with.
+        compactStatusChip: true,
+        // Clear of whatever floats over the map — on the dashboard, the
+        // header. Without this the fallback's controls are painted under the
+        // green bar, the identical bug the native path's overlayInset fixes.
+        overlayInset: widget.overlayInset,
+      );
+      return BoundedMapWidget(
+        height: widget.height,
+        margin: widget.margin,
+        borderRadius: widget.boxed ? AppRadius.xl : 0,
+        showBorder: widget.boxed,
+        placeholderLabel: 'Map unavailable',
+        shadows: widget.boxed
+            ? [
+                const BoxShadow(
+                  color: AppColors.glassShadow,
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ]
+            : null,
+        child: fallback,
+      );
     }
 
     return BoundedMapWidget(
@@ -1043,6 +1203,24 @@ class _HomepageMapboxCardState extends State<HomepageMapboxCard>
           // Nothing occupies the bottom edge. That is deliberate: it is where
           // the announcements sheet sits, and the part of the map a thumb rests
           // on while panning the strip that stays visible.
+          //
+          // Except for this, which is transient and is the answer to a tap the
+          // resident just made. It sits directly under the control stack that
+          // raised it, in the top-right quadrant's shadow — not at the bottom,
+          // where the sheet would swallow it.
+          if (_showNoFix)
+            const Positioned(
+              top: MapControlButton.size * 2 +
+                  MapControlCluster.gap +
+                  AppSpacing.md,
+              left: AppSpacing.sm,
+              right: AppSpacing.sm,
+              child: MapNoticeBar(
+                tint: AppColors.warning,
+                message: "Couldn't get your location. Check that location is "
+                    'on for Monticello Villas.',
+              ),
+            ),
         ],
       ),
     );

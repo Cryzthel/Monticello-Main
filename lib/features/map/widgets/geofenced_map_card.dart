@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -45,7 +46,20 @@ class GeofencedMapCard extends StatefulWidget {
     this.showReadout = true,
     this.rounded = true,
     this.compactStatusChip = false,
+    this.overlayInset = EdgeInsets.zero,
   });
+
+  /// Clearance for the floating overlay — the premises chip and the control
+  /// cluster — on top of their own margin.
+  ///
+  /// Exists for the same reason [HomepageMapboxCard.overlayInset] does: on the
+  /// dashboard this card is a FULL-BLEED layer with the green header floating
+  /// over it as a sibling, so the map's own top edge is behind an opaque bar.
+  /// Without this the layer toggle and the "find me" button are painted
+  /// underneath the header, where nobody can see or tap them — which looks
+  /// exactly like the controls not existing. Only the caller knows what is
+  /// floating over the map, so the caller supplies the figure.
+  final EdgeInsets overlayInset;
 
   /// Height of the map canvas (the readout sits below it). Ignored when
   /// [showReadout] is false — in that mode the map fills whatever space its
@@ -75,25 +89,72 @@ class GeofencedMapCard extends StatefulWidget {
 
 enum _LiveLocationStatus { locating, live, outside, unavailable }
 
-class _GeofencedMapCardState extends State<GeofencedMapCard> {
+class _GeofencedMapCardState extends State<GeofencedMapCard>
+    with WidgetsBindingObserver {
   final MapController _map = MapController();
 
   LatLng? _currentLocation;
   _LiveLocationStatus _status = _LiveLocationStatus.locating;
   bool _satellite = false;
 
+  /// ── THE MARKER IS DRAWN FOR ANY FIX, NOT ONLY AN INSIDE ONE ──────────────
+  ///
+  /// This was `_status == live`, so the resident's own marker vanished the
+  /// moment they stepped outside the perimeter — on the one screen whose job
+  /// is "where am I". Standing at the gate, on the barangay road, or anywhere
+  /// the GeoJSON ring does not enclose, the map showed no position at all and
+  /// the "find me" button appeared to do nothing.
+  ///
+  /// Inside versus outside is still said, by the status chip and the readout,
+  /// which is where that distinction belongs. The marker's job is only to say
+  /// where the phone is.
+  bool get _hasFix => _currentLocation != null;
+
+  /// True while the resident is inside the perimeter — the status, not the
+  /// marker's visibility.
   bool get _inside => _status == _LiveLocationStatus.live;
+
+  /// ── LIVE, NOT A SNAPSHOT ─────────────────────────────────────────────────
+  ///
+  /// The position used to be a single `getCurrentPosition` fired from
+  /// [initState] and never read again: the marker froze wherever the resident
+  /// happened to be when the screen opened and stayed there while they walked
+  /// the subdivision. A map that claims to show a live position has to
+  /// subscribe to one.
+  StreamSubscription<Position>? _positionSub;
+
+  /// Shown when the "find me" button is pressed and no fix can be had.
+  ///
+  /// The button had no failure state at all: with location off or refused it
+  /// moved the camera to the village centre and re-ran the permission check in
+  /// silence, which is indistinguishable from a dead button. The incident
+  /// picker has said so in a bar for months; this says it the same way.
+  bool _showNoFix = false;
+  Timer? _noFixTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _locate();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _noFixTimer?.cancel();
+    _positionSub?.cancel();
     _map.dispose();
     super.dispose();
+  }
+
+  /// Back from Settings, or from the system prompt's own activity on Android:
+  /// the answer may have changed while the app was away and nothing else will
+  /// say so. Only re-asks when there is something to fix.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (_status == _LiveLocationStatus.unavailable) unawaited(_locate());
   }
 
   // ── Resolve the resident's current GPS position ─────────────────────────────
@@ -117,22 +178,88 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
         return;
       }
 
+      // The cached fix first, so the marker appears on the frame the
+      // permission is granted rather than after a cold GPS lock — then the
+      // live one, which replaces it.
+      final cached = await Geolocator.getLastKnownPosition();
+      if (!mounted) return;
+      if (cached != null) _adoptFix(cached, recentre: false);
+
       final pos = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
-      );
+      ).timeout(const Duration(seconds: 12));
       if (!mounted) return;
-      final loc = LatLng(pos.latitude, pos.longitude);
-      final inside = MapConstants.containsInSubdivision(loc);
-      setState(() {
-        _currentLocation = loc;
-        _status =
-            inside ? _LiveLocationStatus.live : _LiveLocationStatus.outside;
-      });
-      if (inside) {
-        _map.move(loc, MapConstants.plotZoom);
+      _adoptFix(pos, recentre: true);
+      _startTracking();
+    } on TimeoutException {
+      // Indoors, or no lock yet. If a cached fix got us a marker the map is
+      // still useful; if it did not, say so rather than sitting on "Locating…"
+      // forever.
+      if (!mounted) return;
+      if (_hasFix) {
+        _startTracking();
+      } else {
+        _setUnavailable();
       }
     } catch (_) {
       _setUnavailable();
+    }
+  }
+
+  /// Subscribes to the platform's position stream so the marker follows the
+  /// resident as they walk. Idempotent — [_locate] can run again on resume.
+  ///
+  /// 5 m distance filter: this is a village-scale map at zoom 16, where a
+  /// metre is under half a pixel, so every GPS jitter frame would be a
+  /// setState that moves nothing visible.
+  void _startTracking() {
+    if (_positionSub != null) return;
+    try {
+      _positionSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      ).listen(
+        (pos) {
+          if (mounted) _adoptFix(pos, recentre: false);
+        },
+        // A dropped fix keeps the last marker rather than blanking the map.
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      _positionSub = null;
+    }
+  }
+
+  /// Takes a fix as the resident's position and, on the FIRST one only,
+  /// frames the camera on it.
+  ///
+  /// `recentre` is false for every stream update: a camera that re-centres on
+  /// its own every few metres cannot be panned, which is the bug a "follow
+  /// me" map most often ships with.
+  void _adoptFix(Position pos, {required bool recentre}) {
+    final loc = LatLng(pos.latitude, pos.longitude);
+    final inside = MapConstants.containsInSubdivision(loc);
+    setState(() {
+      _currentLocation = loc;
+      _status = inside ? _LiveLocationStatus.live : _LiveLocationStatus.outside;
+    });
+    // Outside the premises the camera stays on the village — the same rule the
+    // native card's `_followIfNearEstate` follows, and for the same reason: a
+    // subdivision map that opens on wherever the phone last reported is a
+    // subdivision map showing another municipality.
+    if (recentre && inside) _moveCamera(loc);
+  }
+
+  /// Moves the camera, swallowing the one failure this call has: flutter_map
+  /// throws if the controller is not attached to a map yet, which an async
+  /// fix landing before the first frame can hit.
+  void _moveCamera(LatLng target, [double? zoom]) {
+    try {
+      _map.move(target, zoom ?? MapConstants.plotZoom);
+    } catch (_) {
+      // Not mounted into a FlutterMap yet; the next gesture or fix re-frames.
     }
   }
 
@@ -140,21 +267,52 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
   /// framing the village itself — it never fabricates a placeholder pin.
   void _setUnavailable() {
     if (!mounted) return;
+    _positionSub?.cancel();
+    _positionSub = null;
     setState(() {
       _currentLocation = null;
       _status = _LiveLocationStatus.unavailable;
     });
   }
 
-  void _recenter() {
+  /// "Where am I": centre on the live fix, and if there is none, go and get
+  /// one — asking for permission if that is what is missing.
+  ///
+  /// It used to jump the camera to the village centre whenever there was no
+  /// fix, which is the one thing the button does not mean. Now the camera only
+  /// moves to a real position; a failure says so instead.
+  Future<void> _recenter() async {
     HapticFeedback.selectionClick();
-    if (_status == _LiveLocationStatus.live) {
-      _map.move(_currentLocation!, MapConstants.plotZoom);
-    } else {
-      _map.move(MapConstants.propertyPlotCenter, MapConstants.plotZoom);
-      _locate();
+    final here = _currentLocation;
+    if (here != null) {
+      _moveCamera(here);
+      // Pressing it while outside the perimeter is also how a resident asks
+      // "am I in?", so the answer gets its moment on screen.
+      if (!_inside && !widget.showReadout) _flashNoFix(outside: true);
+      return;
     }
+    await _locate();
+    if (!mounted) return;
+    final found = _currentLocation;
+    if (found == null) {
+      _flashNoFix();
+      return;
+    }
+    _moveCamera(found);
   }
+
+  void _flashNoFix({bool outside = false}) {
+    setState(() => _showNoFix = true);
+    _noFixTimer?.cancel();
+    _noFixTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _showNoFix = false);
+    });
+    _noFixOutside = outside;
+  }
+
+  /// Which message the bar carries: "we cannot find you" or "we found you, and
+  /// you are not in the village".
+  bool _noFixOutside = false;
 
   /// Up-to-two-letter initials from the profile name (falls back to the email,
   /// then 'M') — used when the resident has no profile photo.
@@ -211,25 +369,40 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
       children: [
         FlutterMap(
           mapController: _map,
-          options: MapOptions(
+          options: const MapOptions(
             initialCenter: MapConstants.propertyPlotCenter,
             initialZoom: MapConstants.plotZoom,
-            // NO minZoom/maxZoom — pinch freely in both directions. The
-            // geofence below still holds the CENTRE inside the village; that
-            // is the constraint this card actually needs, and capping zoom was
-            // never doing that job.
-            // View only: pan + pinch-zoom to look around, but no taps to
-            // drop pins. The view is kept within the geofence.
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+            // NO minZoom/maxZoom — pinch freely in both directions.
+            //
+            // ── AND NO CAMERA CAGE EITHER (2026-12-14) ────────────────────
+            //
+            // `onPositionChanged` used to clamp the camera CENTRE back inside
+            // the perimeter on every frame it strayed, which is why this map
+            // felt like it was fighting the finger: a pan that reached the
+            // edge of the village was yanked back mid-gesture, repeatedly,
+            // with nothing on screen explaining why. Over a texture-composited
+            // basemap that reads as stutter, not as a boundary.
+            //
+            // It was also re-entrant — `_map.move` called from inside the
+            // controller's own position callback — and it fired on
+            // programmatic moves as well as gestures, so the snap-back could
+            // catch a recentre that had not landed yet.
+            //
+            // The native card this one stands in for dropped its bounds for
+            // exactly this reason and wrote down why: "this card is a viewing
+            // surface — nothing is filed from it, so there is no correctness
+            // argument for penning the camera in." Nothing is pinned here
+            // either; the perimeter is drawn, and that is the whole job.
+            //
+            // View only: pan + pinch-zoom to look around, but no taps to drop
+            // pins. Pin-dropping lives in the Report Incident flow, where the
+            // point-in-polygon check on commit is the real guard.
+            interactionOptions: InteractionOptions(
+              flags: InteractiveFlag.drag |
+                  InteractiveFlag.pinchZoom |
+                  InteractiveFlag.doubleTapZoom |
+                  InteractiveFlag.flingAnimation,
             ),
-            onPositionChanged: (position, hasGesture) {
-              final c = position.center;
-              if (c == null) return;
-              if (MapConstants.containsInSubdivision(c)) return;
-              _map.move(MapConstants.clampToSubdivision(c),
-                  position.zoom ?? MapConstants.plotZoom);
-            },
           ),
           children: [
             TileLayer(
@@ -268,9 +441,10 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
                 ),
               ],
             ),
-            // Resident's current location, shown as their avatar marker
-            // (only when inside the premises).
-            if (_inside)
+            // Resident's current location, shown as their avatar marker —
+            // whenever there is a fix, inside the premises or not. See
+            // [_hasFix].
+            if (_hasFix)
               MarkerLayer(
                 markers: [
                   Marker(
@@ -331,7 +505,12 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: _hPad(context)),
+                // The caller's clearance is added to the card's own gutter, so
+                // the chip and the controls land on imagery rather than behind
+                // whatever is floating over the map. See
+                // [GeofencedMapCard.overlayInset].
+                padding: EdgeInsets.symmetric(horizontal: _hPad(context)) +
+                    widget.overlayInset,
                 child: Stack(
                   children: [
                     Positioned(
@@ -392,6 +571,22 @@ class _GeofencedMapCardState extends State<GeofencedMapCard> {
             ),
           ),
         ),
+
+        // The "find me" button's failure state. Bottom edge, clear of the
+        // attribution chip, so it never covers the controls that produced it.
+        if (_showNoFix)
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 22 + widget.overlayInset.bottom,
+            child: MapNoticeBar(
+              tint: _noFixOutside ? AppColors.info : AppColors.warning,
+              message: _noFixOutside
+                  ? "You're outside Monticello Villas. The map stays on the "
+                      'premises.'
+                  : "Couldn't get your location. Check that location is on.",
+            ),
+          ),
       ],
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -154,6 +156,74 @@ class MapControlButton extends StatelessWidget {
               // separable combination available. Slate reads on any basemap.
               child: Icon(icon, size: 16, color: AppColors.neutralIcon),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A frosted notice bar floating over a map.
+///
+/// ── ONE DEFINITION, THREE MAPS ────────────────────────────────────────────
+/// Every map surface in the app needs to say the same two or three things —
+/// "couldn't get your location", "that is outside the perimeter" — and each
+/// one had grown its own forty-line copy inline in `build`. They had already
+/// drifted on background alpha, border tint and icon weight, which is the
+/// usual way a copy announces itself.
+///
+/// A bar INSIDE the map, not a SnackBar: a SnackBar appears at the bottom of
+/// the SCREEN, detached from the map that raised it and possibly behind the
+/// keyboard, and a dialog demands dismissal for something the map is already
+/// correcting.
+class MapNoticeBar extends StatelessWidget {
+  const MapNoticeBar({
+    super.key,
+    required this.tint,
+    required this.message,
+    this.icon = AppIcons.locationOff,
+  });
+
+  /// Carries the whole meaning of the bar — the icon, the border and the text
+  /// all take it, so a warning and a boundary correction are distinguishable
+  /// without reading.
+  final Color tint;
+
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            // Dense rather than lightly translucent: these sit on SATELLITE
+            // imagery, a busy unpredictable backdrop where a thin white loses
+            // its text.
+            color: AppColors.backgroundSecondary.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: tint.withValues(alpha: 0.30)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: tint, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: sfPro(
+                    fontSize: AppFontSize.micro,
+                    fontWeight: FontWeight.w600,
+                    color: tint,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

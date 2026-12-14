@@ -340,7 +340,7 @@ class _SegmentState extends State<_Segment> {
     // survives for someone who cannot tell emerald from slate. "Answered" is
     // carried by the value's own weight, independently of both.
     final Color fill = _pressed
-        ? const Color(0xFFF1F5F9)
+        ? AuthTokens.pressedFill
         : awaiting
             ? AuthTokens.brand.withValues(alpha: 0.07)
             : const Color(0x00000000);
@@ -813,7 +813,7 @@ class _ChoiceTileState extends State<_ChoiceTile> {
               color: selected
                   ? AuthTokens.brand
                   : _pressed
-                      ? const Color(0xFFF1F5F9)
+                      ? AuthTokens.pressedFill
                       : AuthTokens.fill,
               borderRadius: BorderRadius.circular(widget.radius),
             ),
