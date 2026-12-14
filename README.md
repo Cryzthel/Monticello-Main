@@ -39,8 +39,24 @@ lib/
 
 ```bash
 flutter pub get
-flutter run
+flutter run --dart-define-from-file=dart_defines.json
 ```
+
+**The flag is not optional.** The Mapbox token is a build-time value —
+`map_constants.dart` reads it with `String.fromEnvironment`, which is baked in
+at compile time. A plain `flutter run` compiles the token as the empty string,
+`MapboxOptions.setAccessToken('')` then succeeds without throwing or logging,
+and both maps come up showing "Mapbox token missing" instead of drawing. The
+app is not broken when that happens; the build is missing one flag.
+
+In VS Code, use the **resident app (debug)** configuration in
+`.vscode/launch.json` instead — it passes the flag for you. Judge map
+smoothness from the **profile** configuration, never from a debug build: the
+Dart VM runs unoptimized in debug and panning judders in ways a release build
+never does.
+
+`dart_defines.json` is gitignored and holds the token. Copy
+`dart_defines.example.json` and fill it in; never commit the real one.
 
 ## Feature Coverage
 
