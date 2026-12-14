@@ -6,6 +6,12 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    # Kept copies, not code. `backups/` is git-ignored and nothing imports it,
+    # but the analyzer walks the whole package directory, so without this a
+    # file does not stop being analysed by being retired into it — the eight
+    # `test/*-lilo.dart` sync copies moved here on 2026-12-12 brought 99 of
+    # the project's 104 issues with them, including a hard compile error.
+    - "backups/**"
 
 linter:
   rules:
