@@ -17,6 +17,18 @@ String _source(String path) {
   return file.readAsStringSync();
 }
 
+/// [_source] with the comments taken out.
+///
+/// An assertion that something is ABSENT must read code only. These files
+/// explain at length what they used to do and why they stopped, so a plain
+/// text search finds `AnimationController` in a paragraph describing its
+/// removal and reports the removal as a failure. Asserting on prose also
+/// means a later rewording breaks the build for no reason.
+String _code(String path) => _source(path)
+    .split('\n')
+    .where((line) => !line.trimLeft().startsWith('//'))
+    .join('\n');
+
 void main() {
   group('the home map overlay', () {
     testWidgets('the denied chip is the icon alone, with no stray gap',
@@ -100,6 +112,8 @@ void main() {
 
   group('the incident map', () {
     final picker = _source('lib/features/map/widgets/incident_map_picker.dart');
+    final pickerCode =
+        _code('lib/features/map/widgets/incident_map_picker.dart');
 
     test('the out-of-bounds label is the compact one', () {
       expect(picker, contains('compact: true'));
@@ -109,25 +123,48 @@ void main() {
       expect(AppFontSize.micro, lessThan(AppFontSize.caption));
     });
 
-    test('the geofence return is curved, and does not overshoot the fence',
+    test('the geofence return is the platform ease, not a hand-driven one',
         () {
-      expect(picker, contains('_easeBackInside'));
-      expect(picker, contains('Curves.easeOutCubic'));
-      // An overshooting curve would carry the pin back out through the
-      // perimeter it was just pulled inside.
+      expect(picker, contains('_returnInside'));
+      // Driven per frame from Dart, this raced tile decode and annotation
+      // updates on the same channel — a stutter risk exactly where
+      // smoothness is the requirement. One easeTo instead.
+      expect(pickerCode.contains('AnimationController'), isFalse,
+          reason: 'the platform animates the return; Dart must not');
+      expect(pickerCode.contains('setCamera('), isFalse,
+          reason: 'per-frame setCamera is what caused the stutter');
+    });
+
+    test('no overshooting curve can creep back in', () {
+      // The target is a point ON the perimeter, so any curve that passes its
+      // destination carries the pin straight back out through the fence.
       for (final overshoot in const [
         'Curves.easeOutBack',
         'Curves.elasticOut',
         'Curves.bounceOut',
+        'Curves.easeInBack',
       ]) {
-        expect(picker.contains(overshoot), isFalse,
+        expect(pickerCode.contains(overshoot), isFalse,
             reason: '$overshoot would put the pin back outside the boundary');
       }
     });
 
+    test('every way out of the boundary comes back the same way', () {
+      // Two routes put the pin outside: dragging past the fence, and asking
+      // for "my location" while standing beyond it. The second used to centre
+      // and stop, leaving the pin outside with nothing to bring it back.
+      expect(
+        RegExp(r'_returnInside\(').allMatches(pickerCode).length,
+        greaterThanOrEqualTo(3),
+        reason: 'the drag path, the locate path, and the definition',
+      );
+    });
+
     test('the snap honours the reduce-motion switch', () {
-      expect(picker, contains('MediaQuery.disableAnimationsOf(context)'));
-      expect(picker, contains('if (_reduceMotion)'));
+      expect(pickerCode, contains('MediaQuery.disableAnimationsOf(context)'));
+      // Both the dwell and the ease collapse when the OS switch is on.
+      expect(RegExp(r'_reduceMotion \?').allMatches(pickerCode).length,
+          greaterThanOrEqualTo(2));
     });
   });
 
@@ -150,7 +187,7 @@ void main() {
 
     test('no map paints a location message amber', () {
       for (final path in maps) {
-        expect(_source(path).contains('AppColors.warning'), isFalse,
+        expect(_code(path).contains('AppColors.warning'), isFalse,
             reason: '$path still has the amber warning styling');
       }
     });

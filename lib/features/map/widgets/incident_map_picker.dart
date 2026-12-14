@@ -88,15 +88,10 @@ class IncidentMapPicker extends StatefulWidget {
   State<IncidentMapPicker> createState() => _IncidentMapPickerState();
 }
 
-class _IncidentMapPickerState extends State<IncidentMapPicker>
-    with SingleTickerProviderStateMixin {
+class _IncidentMapPickerState extends State<IncidentMapPicker> {
   /// `right-4` / `top-4`: the control stack's distance from the map edge.
   static const double _controlInset = 16;
 
-  /// Drives the geofence return; see [_easeBackInside]. Held here rather than
-  /// created per snap so a second drag past the fence interrupts the first
-  /// animation instead of racing it.
-  AnimationController? _snapBack;
 
   /// The OS "reduce motion" switch. Read in [didChangeDependencies] and
   /// cached: the snap runs from an async continuation, where reaching into
@@ -245,10 +240,6 @@ class _IncidentMapPickerState extends State<IncidentMapPicker>
   void dispose() {
     _warningTimer?.cancel();
     _noFixTimer?.cancel();
-    // Stops the ticker before the State goes; a controller left running
-    // against a dead vsync is a leak the framework asserts on in debug.
-    _snapBack?.dispose();
-    _snapBack = null;
     _dragging.dispose();
     _liveCentre.dispose();
     super.dispose();
@@ -413,6 +404,17 @@ class _IncidentMapPickerState extends State<IncidentMapPicker>
 
     // Outside the premises, centre but do not pin — an incident cannot be
     // filed against a lot the resident is not standing in.
+    //
+    // THEN COME BACK. This used to centre on a resident standing outside the
+    // estate and stop there, which left the pin sitting beyond the fence with
+    // nothing to bring it back: the one way to reach that state and never
+    // leave it. The drag path has always corrected itself; this one did not,
+    // so whether the pin returned depended on how it got out. It no longer
+    // does — every route out of the boundary comes back the same way.
+    //
+    // The dwell is the point of the detour: the resident asked where they
+    // are, so they get to see it before the camera takes the pin back to the
+    // nearest place an incident can actually be filed against.
     final inside = MapConstants.containsInSubdivision(here);
     await _moveCameraTo(here, duration: 420);
     if (!mounted) return;
@@ -420,6 +422,9 @@ class _IncidentMapPickerState extends State<IncidentMapPicker>
       widget.onChanged(here);
     } else {
       _showOutOfBounds();
+      await Future<void>.delayed(_reduceMotion ? Duration.zero : _outsideDwell);
+      if (!mounted) return;
+      await _returnInside(here);
     }
   }
 
@@ -588,67 +593,59 @@ class _IncidentMapPickerState extends State<IncidentMapPicker>
 
   /// Moves the camera. Its idle never commits, because no finger touched the
   /// map for it — see [_touchedSinceIdle].
-  /// The geofence return, on a curve this code owns.
+  /// How long the return takes. Long enough to read as a correction being
+  /// made rather than a jump; short enough not to feel like it is arguing.
+  static const int _returnMs = 560;
+
+  /// How long the resident gets to SEE where they are, when "my location"
+  /// put the pin outside the estate, before the camera brings it back.
+  static const Duration _outsideDwell = Duration(milliseconds: 900);
+
+  /// Brings the camera — and so the pin, which is fixed to the viewport
+  /// centre — back to the nearest point inside the perimeter.
   ///
-  /// ── WHY NOT easeTo ──────────────────────────────────────────────────────
-  /// `MapAnimationOptions` carries a duration and a delay and nothing else:
-  /// there is no curve to pass, so every camera move the SDK runs for us has
-  /// the same timing, and a correction the resident did not ask for lands
-  /// with exactly the same weight as one they did. Driving the interpolation
-  /// here — a controller, a curve, `setCamera` per frame — is the only way to
-  /// decide how the return FEELS.
+  /// ── WHY THE PLATFORM ANIMATES THIS, AND NOT US (2026-12-14) ─────────────
+  /// This drove the interpolation itself for about an hour: an
+  /// AnimationController, Curves.easeOutCubic, and `setCamera` once per
+  /// frame. The reasoning was sound as far as it went — MapAnimationOptions
+  /// carries a duration and a delay and no curve, so an SDK move cannot be
+  /// SHAPED — but it bought the right curve at the cost of the thing actually
+  /// being asked for. Thirty-odd platform-channel calls in half a second,
+  /// racing tile decode and annotation updates on the same map, is a
+  /// stutter risk precisely where smoothness was the requirement.
   ///
-  /// DECELERATION, NOT A SPRING. An overshooting curve was the obvious
-  /// reading of "bounce back", and it is wrong here: the target is a point on
-  /// the perimeter, so any overshoot along the travel direction carries the
-  /// pin straight back OUT through the fence it was just pulled inside, and
-  /// the "Outside Monticello Villas" label flickers back on at the end of the
-  /// animation that exists to clear it. [Curves.easeOutCubic] leaves quickly,
-  /// arrives slowly, and never passes the point it is going to.
-  Future<void> _easeBackInside(ll.LatLng from, ll.LatLng target) async {
-    final map = _map;
-    if (map == null) return;
-    _snapBack?.dispose();
-    if (_reduceMotion) {
-      // Honour the OS switch: no interpolation at all, just be there.
-      await _moveCameraTo(target, duration: 0);
-      return;
-    }
-    final controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    );
-    _snapBack = controller;
-    final curve = CurvedAnimation(parent: controller, curve: Curves.easeOutCubic);
+  /// easeTo is one call. The platform animates on its own render thread, at
+  /// whatever frame rate the device can hold, with no Dart in the loop and
+  /// nothing to congest. Its curve is the SDK's rather than ours, and that
+  /// is the right trade: a correction that is slightly less sculpted and
+  /// definitely smooth beats one that is theoretically ideal and might jank.
+  ///
+  /// It also cannot overshoot, which matters here more than it looks. The
+  /// target is a point ON the perimeter, so any curve that passes its
+  /// destination carries the pin straight back OUT through the fence it was
+  /// pulled inside, and "Outside Monticello Villas" flickers on again at the
+  /// end of the animation that exists to clear it.
+  Future<void> _returnInside(ll.LatLng outside) async {
+    final snapped = MapConstants.clampToSubdivision(outside);
+    // Before the polygon loads, the box clamp can itself land outside the
+    // ring; the last valid pin is then the only coordinate known good.
+    final target = MapConstants.containsInSubdivision(snapped)
+        ? snapped
+        : widget.selected;
 
-    void apply() {
-      final t = curve.value;
-      final lat = from.latitude + (target.latitude - from.latitude) * t;
-      final lng = from.longitude + (target.longitude - from.longitude) * t;
-      // Fire and forget per frame: awaiting a platform call inside a ticker
-      // callback would queue frames behind the channel and produce exactly
-      // the stutter this is meant to remove.
-      unawaited(_setCameraQuietly(map, ll.LatLng(lat, lng)));
-    }
+    // The read-out follows the camera's destination immediately, so the badge
+    // does not sit on "Outside Monticello Villas" for the whole return.
+    _liveCentre.value = target;
+    widget.liveCentre?.value = target;
 
-    curve.addListener(apply);
-    try {
-      await controller.forward();
-    } on TickerCanceled {
-      // Interrupted by another drag; the newer snap owns the camera now.
-    } finally {
-      curve.removeListener(apply);
-      if (identical(_snapBack, controller)) _snapBack = null;
-      controller.dispose();
-    }
-  }
+    await _moveCameraTo(target, duration: _reduceMotion ? 0 : _returnMs);
+    if (!mounted) return;
 
-  Future<void> _setCameraQuietly(MapboxMap map, ll.LatLng at) async {
-    try {
-      await map.setCamera(CameraOptions(center: _toPoint(at), bearing: 0));
-    } catch (_) {
-      // The view went away mid-animation; the controller's own disposal
-      // stops the rest.
+    // Committed once the camera has arrived, so the form's coordinate and
+    // the pin on screen are never two different places.
+    if (target != widget.selected) {
+      widget.onChanged(target);
+      unawaited(_refreshNearbyLots(target));
     }
   }
 
@@ -750,23 +747,7 @@ class _IncidentMapPickerState extends State<IncidentMapPicker>
     if (!MapConstants.containsInSubdivision(centre)) {
       HapticFeedback.heavyImpact();
       _showOutOfBounds();
-      final snapped = MapConstants.clampToSubdivision(centre);
-      // Before the polygon loads, the box clamp can itself land outside the
-      // ring; the last valid pin is then the only coordinate known good.
-      final target = MapConstants.containsInSubdivision(snapped)
-          ? snapped
-          : widget.selected;
-      // Put the read-out on the coordinate the camera is moving to, so the
-      // badge does not sit on "Outside Monticello Villas" after the snap.
-      _liveCentre.value = target;
-      widget.liveCentre?.value = target;
-      // From where the resident actually left it, on a decelerating curve.
-      // See [_easeBackInside] for why this is not easeTo and not a spring.
-      unawaited(_easeBackInside(centre, target));
-      if (target != widget.selected) {
-        widget.onChanged(target);
-        unawaited(_refreshNearbyLots(target));
-      }
+      unawaited(_returnInside(centre));
       return;
     }
 
