@@ -149,6 +149,26 @@ void main() {
       }
     });
 
+    test('the return guard can never latch on a hung platform future', () {
+      // easeTo is completed by the native view. Start a gesture mid-ease and
+      // that future may never complete, so a guard that waits on it unguarded
+      // blocks every LATER correction for the life of the screen: the first
+      // drag out comes back, nothing after it does.
+      expect(pickerCode, contains('_returning = false'));
+      expect(pickerCode, contains('onTimeout'),
+          reason: 'the guard must not wait on the platform without a deadline');
+      // The commit cannot sit behind that same await, or a stalled ease
+      // leaves the form holding a coordinate outside the subdivision and the
+      // report cannot be filed at all.
+      final impl = pickerCode.substring(
+        pickerCode.indexOf('_returnInsideImpl(ll.LatLng outside)'),
+      );
+      final body = impl.substring(0, impl.indexOf('Future<void> _moveCameraTo'));
+      expect(body.indexOf('widget.onChanged(target)'),
+          lessThan(body.indexOf('await _moveCameraTo')),
+          reason: 'commit the valid coordinate before awaiting the camera');
+    });
+
     test('every way out of the boundary comes back the same way', () {
       // Two routes put the pin outside: dragging past the fence, and asking
       // for "my location" while standing beyond it. The second used to centre

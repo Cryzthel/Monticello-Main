@@ -633,7 +633,22 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
     if (_returning) return;
     _returning = true;
     try {
-      await _returnInsideImpl(outside);
+      // TIME-BOXED, and that is the whole point of the wrapper.
+      //
+      // easeTo returns a future that the native view completes. Start a new
+      // gesture mid-ease and that future may never complete at all — and
+      // _returning latched true for the rest of the screen's life, so the
+      // guard that exists to stop ONE double-correction silently blocked
+      // EVERY later one. First drag out came back; every drag after it sat
+      // outside. That is the "it does not go back" being reported.
+      //
+      // Nothing here may wait on the platform without a deadline.
+      await _returnInsideImpl(outside).timeout(
+        const Duration(milliseconds: _returnMs + 1200),
+        onTimeout: () {},
+      );
+    } catch (_) {
+      // A dead style or view; the guard still has to clear.
     } finally {
       _returning = false;
     }
@@ -647,20 +662,25 @@ class _IncidentMapPickerState extends State<IncidentMapPicker> {
         ? snapped
         : widget.selected;
 
-    // The read-out follows the camera's destination immediately, so the badge
-    // does not sit on "Outside Monticello Villas" for the whole return.
     _liveCentre.value = target;
     widget.liveCentre?.value = target;
 
-    await _moveCameraTo(target, duration: _reduceMotion ? 0 : _returnMs);
-    if (!mounted) return;
-
-    // Committed once the camera has arrived, so the form's coordinate and
-    // the pin on screen are never two different places.
+    // COMMITTED BEFORE THE ANIMATION, not after it.
+    //
+    // This waited for the camera to land, so that the form's coordinate and
+    // the pin could never disagree. Correct in spirit and wrong in fact: the
+    // await above it can hang, and then the commit never ran and the form
+    // kept a coordinate outside the subdivision — the report stayed
+    // unsubmittable, which is the actual complaint.
+    //
+    // The target is known good the moment it is computed. A resident whose
+    // ease stalls still gets a filable report; the pin catches up.
     if (target != widget.selected) {
       widget.onChanged(target);
       unawaited(_refreshNearbyLots(target));
     }
+
+    await _moveCameraTo(target, duration: _reduceMotion ? 0 : _returnMs);
   }
 
   Future<void> _moveCameraTo(ll.LatLng target, {int duration = 380}) async {
